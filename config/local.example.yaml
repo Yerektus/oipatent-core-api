@@ -16,8 +16,6 @@ token:
   access_ttl:
   refresh_ttl:
   issuer: ""
-security:
-  salt: ""
 cookie:
   path: "/"
   domain: ""

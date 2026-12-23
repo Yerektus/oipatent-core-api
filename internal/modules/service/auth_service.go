@@ -38,31 +38,6 @@ type RefreshClaims struct {
 	jwt.RegisteredClaims
 }
 
-func (s *AuthorizationService) GenerateToken(username string, password string) (*dto.TokensDto, error) {
-	generatePassword(&password, s.cfg.Security.Salt)
-	user, err := s.repos.GetUserByUsernameAndPassword(username, password)
-	if err != nil {
-		return nil, err
-	}
-
-	accessToken, aexp, err := s.SignAccess(user.Id, user.Role)
-	if err != nil {
-		return nil, err
-	}
-
-	refreshToken, rexp, err := s.SignRefresh(user.Id)
-	if err != nil {
-		return nil, err
-	}
-
-	return &dto.TokensDto{
-		AccessToken:    accessToken,
-		RefreshToken:   refreshToken,
-		AccessExpires:  aexp,
-		RefreshExpires: rexp,
-	}, nil
-}
-
 func (s *AuthorizationService) GenerateTokenByUser(user *dto.UserDto) (*dto.TokensDto, error) {
 	accessToken, aexp, err := s.SignAccess(user.Id, user.Role)
 	if err != nil {

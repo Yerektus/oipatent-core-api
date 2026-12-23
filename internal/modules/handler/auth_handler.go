@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"server/internal/common/dto"
+	"server/internal/modules/service"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -81,8 +83,13 @@ func (h *Handler) signIn(c *gin.Context) {
 
 	user, err := h.Services.GetUserByUsernameAndPassword(input.Username, input.Password)
 	if err != nil {
-		log.Error(fmt.Sprintf("user error in db: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			log.Info(fmt.Sprintf("failed sign-in attempt for user: %s", input.Username))
+			NewErrorResponse(c, http.StatusUnauthorized, err.Error())
+			return
+		}
+		log.Error(fmt.Sprintf("sign-in error: %s", err.Error()))
+		NewErrorResponse(c, http.StatusInternalServerError, "internal server error")
 		return
 	}
 

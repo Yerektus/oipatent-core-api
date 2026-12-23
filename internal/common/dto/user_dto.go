@@ -5,12 +5,12 @@ type SignUpDto struct {
 	Lastname  string `json:"lastname" validate:"required,max=50"`
 	Username  string `json:"username" validate:"required,min=3,max=32"`
 	Email     string `json:"email" validate:"required,email"`
-	Password  string `json:"password" validate:"required,password_strong"`
+	Password  string `json:"password" validate:"required,max=72,password_strong"`
 }
 
 type SignInDto struct {
 	Username string `json:"username" validate:"required,min=3,max=32"`
-	Password string `json:"password" validate:"required,min=3,max=32"`
+	Password string `json:"password" validate:"required,max=72"`
 }
 
 type UserDto struct {

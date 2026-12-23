@@ -8,7 +8,6 @@ import (
 
 type UserRepository interface {
 	CreateUser(user *entity.User) error
-	GetUserByUsernameAndPassword(username string, password string) (*entity.User, error)
 	GetUserById(id string) (*entity.User, error)
 	GetUserByUsername(username string) (*entity.User, error)
 }

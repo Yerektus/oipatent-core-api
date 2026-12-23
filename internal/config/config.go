@@ -13,7 +13,6 @@ type Config struct {
 	HTTPServer `yaml:"http_server"`
 	Database   `yaml:"database"`
 	Token      `yaml:"token"`
-	Security   `yaml:"security"`
 	Cookie     `yaml:"cookie"`
 }
 
@@ -38,10 +37,6 @@ type Token struct {
 	AccessTTL     time.Duration `yaml:"access_ttl"`
 	RefreshTTL    time.Duration `yaml:"refresh_ttl"`
 	Issuer        string        `yaml:"issuer"`
-}
-
-type Security struct {
-	Salt string `yaml:"salt"`
 }
 
 type Cookie struct {
