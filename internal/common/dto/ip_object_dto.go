@@ -6,7 +6,7 @@ type CreateIpObjectDto struct {
 	Title        string `json:"title" validate:"required,min=3,max=50"`
 	Description  string `json:"description" validate:"required,min=10,max=1024"`
 	Jurisdiction string `json:"jurisdiction" validate:"required,min=1,max=10"`
-	PatentType   string `json:"patent_type" validate:"required,min=1,max=50"`
+	PatentType   string `json:"patent_type" validate:"required,oneof=invention utility_model industrial_design"`
 }
 
 type IpObjectDto struct {
