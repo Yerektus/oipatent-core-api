@@ -39,7 +39,7 @@ func (r *UserPostgres) GetUserById(id string) (*entity.User, error) {
 
 func (r *UserPostgres) GetUserByUsername(username string) (*entity.User, error) {
 	var user entity.User
-	query := fmt.Sprintf("SELECT * FROM %s WHERE username ILIKE $1", usersTable)
+	query := fmt.Sprintf("SELECT * FROM %s WHERE lower(username) = lower($1)", usersTable)
 	err := r.db.Get(&user, query, username)
 
 	return &user, err
