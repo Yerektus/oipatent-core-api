@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,6 +12,7 @@ import (
 	"server/internal/modules/repository"
 	"server/internal/modules/service"
 	"syscall"
+	"time"
 
 	_ "github.com/lib/pq"
 	"github.com/sirupsen/logrus"
@@ -19,6 +20,8 @@ import (
 
 const (
 	envProd = "prod"
+
+	shutdownTimeout = 10 * time.Second
 )
 
 func main() {
@@ -38,16 +41,14 @@ func main() {
 	})
 
 	if err != nil {
-		logrus.Warn(fmt.Sprintf("faild to initialize db: %s", err.Error()))
-		os.Exit(1)
+		logrus.Fatalf("failed to initialize db: %s", err.Error())
 	}
 
-	logrus.Info(fmt.Sprintf("initialize db on port: %s", cfg.Database.Port))
+	logrus.Infof("initialize db on port: %s", cfg.Database.Port)
 
 	v, err := validator.SetupValidator()
 	if err != nil {
-		logrus.Warn(fmt.Sprintf("failed to initialize validator: %s", err.Error()))
-		os.Exit(1)
+		logrus.Fatalf("failed to initialize validator: %s", err.Error())
 	}
 
 	repos := repository.NewRepository(db)
@@ -68,19 +69,28 @@ func main() {
 		IdleTimeout:  cfg.HTTPServer.IdleTimeout,
 	}
 
+	serverErr := make(chan error, 1)
 	go func() {
-		if err := srv.ListenAndServe(); err != nil {
-			logrus.Error(fmt.Sprintf("failed to start server: %s", err.Error()))
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
 		}
 	}()
 
-	logrus.Info("Startup server srarted")
+	logrus.Infof("server started on %s", cfg.Address)
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
-	<-quit
 
-	if err := srv.Shutdown(context.Background()); err != nil {
+	select {
+	case <-quit:
+	case err := <-serverErr:
+		logrus.Errorf("server error: %s", err.Error())
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	if err := srv.Shutdown(ctx); err != nil {
 		logrus.Errorf("error occured on server shutting down: %s", err.Error())
 	}
 
@@ -88,7 +98,7 @@ func main() {
 		logrus.Errorf("error occured on db connection close: %s", err.Error())
 	}
 
-	logrus.Error("Startup server stopped successfully")
+	logrus.Info("server stopped")
 }
 
 func setupLogger(env string) {
