@@ -15,6 +15,7 @@ type Handler struct {
 	Services       *service.Service
 	Validator      *validator.Validate
 	cookie         config.Cookie
+	allowedOrigins []string
 	requestTimeout time.Duration
 }
 
@@ -29,6 +30,7 @@ func NewHandler(deps *Deps) *Handler {
 		Services:       deps.Services,
 		Validator:      deps.Validator,
 		cookie:         deps.Cfg.Cookie,
+		allowedOrigins: deps.Cfg.CORS.AllowedOrigins,
 		requestTimeout: deps.Cfg.HTTPServer.Timeout,
 	}
 }
@@ -41,10 +43,10 @@ func (h *Handler) InitRoutes() *gin.Engine {
 	router.Use(h.timeout)
 
 	router.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"http://localhost:3000"},
+		AllowOrigins:     h.allowedOrigins,
 		AllowMethods:     []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Authorization", "Content-Type", "Origin", "Accept"},
-		ExposeHeaders:    []string{"Set-Cookie", "Content-Length"},
+		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 	}))
 

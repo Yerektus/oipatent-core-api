@@ -14,6 +14,7 @@ type Config struct {
 	Database   `yaml:"database"`
 	Token      `yaml:"token"`
 	Cookie     `yaml:"cookie"`
+	CORS       `yaml:"cors"`
 }
 
 type HTTPServer struct {
@@ -44,6 +45,10 @@ type Cookie struct {
 	Domain   string `yaml:"domain"`
 	Secure   bool   `yaml:"secure"`
 	HttpOnly bool   `yaml:"http_only"`
+}
+
+type CORS struct {
+	AllowedOrigins []string `yaml:"allowed_origins" env-default:"http://localhost:3000"`
 }
 
 func MustLoad() *Config {
