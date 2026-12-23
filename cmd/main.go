@@ -27,7 +27,7 @@ func main() {
 
 	setupLogger(cfg.Env)
 
-	logrus.Debug(fmt.Sprintf("Config file: %+v", cfg))
+	logrus.Debugf("config loaded: env=%s, address=%s", cfg.Env, cfg.Address)
 
 	db, err := repository.NewPostgresDB(&repository.Config{
 		Host:     cfg.Database.Host,
