@@ -1,7 +1,6 @@
 package service
 
 import (
-	"errors"
 	"net/http"
 	"server/internal/common/dto"
 	"server/internal/config"
@@ -26,6 +25,11 @@ func NewAuthorizationService(repository *repository.Repository, cfg *config.Conf
 		v:     v,
 	}
 }
+
+const (
+	accessSubject  = "access"
+	refreshSubject = "refresh"
+)
 
 type AccessClaims struct {
 	UserId string
@@ -67,7 +71,7 @@ func (s *AuthorizationService) SignAccess(userId string, role string) (string, t
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(exp),
 			Issuer:    s.cfg.Token.Issuer,
-			Subject:   "access",
+			Subject:   accessSubject,
 		},
 	}
 
@@ -85,7 +89,7 @@ func (s *AuthorizationService) SignRefresh(userId string) (string, time.Time, er
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(exp),
 			Issuer:    s.cfg.Token.Issuer,
-			Subject:   "refresh",
+			Subject:   refreshSubject,
 		},
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -94,45 +98,34 @@ func (s *AuthorizationService) SignRefresh(userId string) (string, time.Time, er
 }
 
 func (s *AuthorizationService) ParseAccessToken(accessToken string) (*AccessClaims, error) {
-	token, err := jwt.ParseWithClaims(accessToken, &AccessClaims{}, func(t *jwt.Token) (interface{}, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("invalid signing method")
-		}
-
-		return []byte(s.cfg.AccessSecret), nil
-	})
-
-	if err != nil {
+	claims := &AccessClaims{}
+	if err := s.parseToken(accessToken, claims, s.cfg.Token.AccessSecret, accessSubject); err != nil {
 		return nil, err
-	}
-
-	claims, ok := token.Claims.(*AccessClaims)
-	if !ok {
-		return nil, errors.New("token claims are not type AccessClaims")
 	}
 
 	return claims, nil
 }
 
 func (s *AuthorizationService) ParseRefreshToken(refreshToken string) (*RefreshClaims, error) {
-	token, err := jwt.ParseWithClaims(refreshToken, &RefreshClaims{}, func(t *jwt.Token) (interface{}, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("invalid signing method")
-		}
-
-		return []byte(s.cfg.RefreshSecret), nil
-	})
-
-	if err != nil {
+	claims := &RefreshClaims{}
+	if err := s.parseToken(refreshToken, claims, s.cfg.Token.RefreshSecret, refreshSubject); err != nil {
 		return nil, err
 	}
 
-	claims, ok := token.Claims.(*RefreshClaims)
-	if !ok {
-		return nil, errors.New("token claims are not type AccessClaims")
-	}
-
 	return claims, nil
+}
+
+func (s *AuthorizationService) parseToken(tokenString string, claims jwt.Claims, secret string, subject string) error {
+	_, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
+		return []byte(secret), nil
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(s.cfg.Token.Issuer),
+		jwt.WithSubject(subject),
+		jwt.WithExpirationRequired(),
+	)
+
+	return err
 }
 
 func (s *AuthorizationService) SetCookie(c *gin.Context, name, value string, maxAge int) {

@@ -15,7 +15,7 @@ token:
   refresh_secret: ""
   access_ttl: 15m
   refresh_ttl: 720h
-  issuer: ""
+  issuer: "oipatent-core-api"
 cookie:
   path: "/"
   domain: ""

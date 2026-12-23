@@ -28,7 +28,7 @@ func (h *Handler) UserIdentity(c *gin.Context) {
 	}
 
 	headerParts := strings.Split(header, " ")
-	if len(headerParts) != 2 {
+	if len(headerParts) != 2 || !strings.EqualFold(headerParts[0], "Bearer") || headerParts[1] == "" {
 		log.Info("invalid auth header")
 		NewErrorResponse(c, http.StatusUnauthorized, "invalid auth header")
 		return

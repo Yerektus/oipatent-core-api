@@ -36,7 +36,7 @@ type Token struct {
 	RefreshSecret string        `yaml:"refresh_secret" env-required:"true"`
 	AccessTTL     time.Duration `yaml:"access_ttl" env-required:"true"`
 	RefreshTTL    time.Duration `yaml:"refresh_ttl" env-required:"true"`
-	Issuer        string        `yaml:"issuer"`
+	Issuer        string        `yaml:"issuer" env-required:"true"`
 }
 
 type Cookie struct {
