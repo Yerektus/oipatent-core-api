@@ -22,11 +22,8 @@ func NewIpObjectPostgres(db *sqlx.DB) *IpObjectPostgres {
 
 func (r *IpObjectPostgres) CreateIpObject(ipObject *entity.IpObject) error {
 	query := fmt.Sprintf("INSERT INTO %s (id, user_id, title, description, jurisdiction, patent_type) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, user_id, title, description, jurisdiction, patent_type, created_at, updated_at", ipObjectTable)
-	id, err := uuid.NewUUID()
-	if err != nil {
-		return err
-	}
-	err = r.db.QueryRow(query, id, ipObject.UserId, ipObject.Title, ipObject.Description, ipObject.Jurisdiction, ipObject.PatentType).Scan(&ipObject.Id, &ipObject.UserId, &ipObject.Title, &ipObject.Description, &ipObject.Jurisdiction, &ipObject.PatentType, &ipObject.CreatedAt, &ipObject.UpdatedAt)
+	id := uuid.New()
+	err := r.db.QueryRow(query, id, ipObject.UserId, ipObject.Title, ipObject.Description, ipObject.Jurisdiction, ipObject.PatentType).Scan(&ipObject.Id, &ipObject.UserId, &ipObject.Title, &ipObject.Description, &ipObject.Jurisdiction, &ipObject.PatentType, &ipObject.CreatedAt, &ipObject.UpdatedAt)
 	return mapError(err)
 }
 

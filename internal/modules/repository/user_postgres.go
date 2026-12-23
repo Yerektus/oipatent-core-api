@@ -22,11 +22,8 @@ func NewUserPostgres(db *sqlx.DB) *UserPostgres {
 
 func (r *UserPostgres) CreateUser(user *entity.User) error {
 	query := fmt.Sprintf("INSERT INTO %s (id, firstname, lastname, username, email, password) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at, updated_at, role", usersTable)
-	id, err := uuid.NewUUID()
-	if err != nil {
-		return err
-	}
-	err = r.db.QueryRow(query, id, user.Firstname, user.Lastname, user.Username, user.Email, user.Password).Scan(&user.Id, &user.CreatedAt, &user.UpdatedAt, &user.Role)
+	id := uuid.New()
+	err := r.db.QueryRow(query, id, user.Firstname, user.Lastname, user.Username, user.Email, user.Password).Scan(&user.Id, &user.CreatedAt, &user.UpdatedAt, &user.Role)
 	return mapError(err)
 }
 
