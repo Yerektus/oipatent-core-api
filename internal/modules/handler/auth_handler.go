@@ -165,21 +165,14 @@ func (h *Handler) me(c *gin.Context) {
 
 	log := logrus.WithField("op", op)
 
-	value, ok := c.Get(userCtx)
+	requester, ok := getRequester(c)
 	if !ok {
-		log.Error("invalid user id")
-		NewErrorResponse(c, http.StatusBadRequest, "invalid user id")
+		log.Error("user id is missing in context")
+		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	userId, ok := value.(string)
-	if !ok {
-		log.Error("invalid user id")
-		NewErrorResponse(c, http.StatusBadRequest, "invalid user id")
-		return
-	}
-
-	user, err := h.Services.GetUserById(userId)
+	user, err := h.Services.GetUserById(requester.UserId)
 	if err != nil {
 		handleError(c, log, err)
 		return

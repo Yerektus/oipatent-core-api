@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"server/internal/modules/service"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -11,6 +12,7 @@ import (
 const (
 	authorizationHeader = "Authorization"
 	userCtx             = "userId"
+	roleCtx             = "role"
 )
 
 func (h *Handler) UserIdentity(c *gin.Context) {
@@ -40,4 +42,21 @@ func (h *Handler) UserIdentity(c *gin.Context) {
 	}
 
 	c.Set(userCtx, claims.UserId)
+	c.Set(roleCtx, claims.Role)
+}
+
+func getRequester(c *gin.Context) (service.Requester, bool) {
+	userId, ok := c.Get(userCtx)
+	if !ok {
+		return service.Requester{}, false
+	}
+	id, ok := userId.(string)
+	if !ok || id == "" {
+		return service.Requester{}, false
+	}
+
+	role, _ := c.Get(roleCtx)
+	roleStr, _ := role.(string)
+
+	return service.Requester{UserId: id, Role: roleStr}, true
 }

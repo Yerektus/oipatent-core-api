@@ -14,6 +14,13 @@ func (h *Handler) createIpObject(c *gin.Context) {
 
 	log := logrus.WithField("op", op)
 
+	requester, ok := getRequester(c)
+	if !ok {
+		log.Error("user id is missing in context")
+		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
 	var input dto.CreateIpObjectDto
 	if err := c.ShouldBindJSON(&input); err != nil {
 		log.Info(fmt.Sprintf("request body error: %s", err.Error()))
@@ -27,7 +34,7 @@ func (h *Handler) createIpObject(c *gin.Context) {
 		return
 	}
 
-	ipObject, err := h.Services.CreateIpObject(input)
+	ipObject, err := h.Services.CreateIpObject(requester.UserId, input)
 	if err != nil {
 		handleError(c, log, err)
 		return
@@ -45,9 +52,16 @@ func (h *Handler) getIpObjectByUserId(c *gin.Context) {
 
 	log := logrus.WithField("op", op)
 
+	requester, ok := getRequester(c)
+	if !ok {
+		log.Error("user id is missing in context")
+		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
 	userId := c.Param("id")
 
-	ipObjects, err := h.Services.GetIpObjectsByUserId(userId)
+	ipObjects, err := h.Services.GetIpObjectsByUserId(requester, userId)
 	if err != nil {
 		handleError(c, log, err)
 		return
@@ -63,9 +77,16 @@ func (h *Handler) getIpObjectById(c *gin.Context) {
 
 	log := logrus.WithField("op", op)
 
+	requester, ok := getRequester(c)
+	if !ok {
+		log.Error("user id is missing in context")
+		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
 	ipObjectId := c.Param("id")
 
-	ipObject, err := h.Services.GetIpObjectsById(ipObjectId)
+	ipObject, err := h.Services.GetIpObjectsById(requester, ipObjectId)
 	if err != nil {
 		handleError(c, log, err)
 		return
