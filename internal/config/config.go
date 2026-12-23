@@ -32,10 +32,10 @@ type Database struct {
 }
 
 type Token struct {
-	AccessSecret  string        `yaml:"access_secret"`
-	RefreshSecret string        `yaml:"refresh_secret"`
-	AccessTTL     time.Duration `yaml:"access_ttl"`
-	RefreshTTL    time.Duration `yaml:"refresh_ttl"`
+	AccessSecret  string        `yaml:"access_secret" env-required:"true"`
+	RefreshSecret string        `yaml:"refresh_secret" env-required:"true"`
+	AccessTTL     time.Duration `yaml:"access_ttl" env-required:"true"`
+	RefreshTTL    time.Duration `yaml:"refresh_ttl" env-required:"true"`
 	Issuer        string        `yaml:"issuer"`
 }
 

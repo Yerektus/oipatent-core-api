@@ -12,9 +12,9 @@ database:
   sslmode: ""
 token:
   access_secret: ""
-  refresh_secret;: ""
-  access_ttl:
-  refresh_ttl:
+  refresh_secret: ""
+  access_ttl: 15m
+  refresh_ttl: 720h
   issuer: ""
 cookie:
   path: "/"
