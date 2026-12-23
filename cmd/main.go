@@ -18,8 +18,7 @@ import (
 )
 
 const (
-	envLocal = "local"
-	envProp  = "prod"
+	envProd = "prod"
 )
 
 func main() {
@@ -94,13 +93,13 @@ func main() {
 
 func setupLogger(env string) {
 	switch env {
-	case envLocal:
+	case envProd:
+		logrus.SetLevel(logrus.InfoLevel)
+		logrus.SetFormatter(&logrus.JSONFormatter{})
+	default:
 		logrus.SetLevel(logrus.DebugLevel)
 		logrus.SetFormatter(&logrus.TextFormatter{
 			FullTimestamp: true,
 		})
-	case envProp:
-		logrus.SetLevel(logrus.InfoLevel)
-		logrus.SetFormatter(&logrus.JSONFormatter{})
 	}
 }

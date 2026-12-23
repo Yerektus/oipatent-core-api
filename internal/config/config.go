@@ -9,7 +9,7 @@ import (
 )
 
 type Config struct {
-	Env        string `yaml:"env" env-default:"dev"`
+	Env        string `yaml:"env" env-default:"local"`
 	HTTPServer `yaml:"http_server"`
 	Database   `yaml:"database"`
 	Token      `yaml:"token"`
