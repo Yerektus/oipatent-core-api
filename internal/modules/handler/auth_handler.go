@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"server/internal/common/dto"
-	"server/internal/modules/service"
+	"server/internal/common/errs"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,22 +19,26 @@ func (h *Handler) signUp(c *gin.Context) {
 
 	var input dto.SignUpDto
 
-	if err := c.BindJSON(&input); err != nil {
-		log.Error(fmt.Sprintf("request body error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	if err := c.ShouldBindJSON(&input); err != nil {
+		log.Info(fmt.Sprintf("request body error: %s", err.Error()))
+		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if err := h.Validator.Struct(input); err != nil {
-		log.Error(fmt.Sprintf("validate error: %s", err.Error()))
+		log.Info(fmt.Sprintf("validate error: %s", err.Error()))
 		NewErrorResponse(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	user, err := h.Services.CreateUser(input)
 	if err != nil {
-		log.Error(fmt.Sprintf("create user error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		if errors.Is(err, errs.ErrAlreadyExists) {
+			log.Info(err.Error())
+			NewErrorResponse(c, http.StatusConflict, "user with this username or email already exists")
+			return
+		}
+		handleError(c, log, err)
 		return
 	}
 
@@ -42,8 +46,7 @@ func (h *Handler) signUp(c *gin.Context) {
 
 	tokens, err := h.Services.GenerateTokenByUser(user)
 	if err != nil {
-		log.Error(fmt.Sprintf("tokens generate error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusInternalServerError, err.Error())
+		handleError(c, log, err)
 		return
 	}
 
@@ -67,36 +70,29 @@ func (h *Handler) signIn(c *gin.Context) {
 
 	log := logrus.WithField("op", op)
 
-	var input *dto.SignInDto
+	var input dto.SignInDto
 
-	if err := c.BindJSON(&input); err != nil {
-		log.Error(fmt.Sprintf("request body error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	if err := c.ShouldBindJSON(&input); err != nil {
+		log.Info(fmt.Sprintf("request body error: %s", err.Error()))
+		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if err := h.Validator.Struct(input); err != nil {
-		log.Error(fmt.Sprintf("validate error: %s", err.Error()))
+		log.Info(fmt.Sprintf("validate error: %s", err.Error()))
 		NewErrorResponse(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	user, err := h.Services.GetUserByUsernameAndPassword(input.Username, input.Password)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			log.Info(fmt.Sprintf("failed sign-in attempt for user: %s", input.Username))
-			NewErrorResponse(c, http.StatusUnauthorized, err.Error())
-			return
-		}
-		log.Error(fmt.Sprintf("sign-in error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusInternalServerError, "internal server error")
+		handleError(c, log.WithField("username", input.Username), err)
 		return
 	}
 
 	tokens, err := h.Services.GenerateTokenByUser(user)
 	if err != nil {
-		log.Error(fmt.Sprintf("tokens generate error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		handleError(c, log, err)
 		return
 	}
 
@@ -122,30 +118,32 @@ func (h *Handler) Refresh(c *gin.Context) {
 
 	value, err := h.Services.GetCookie(c, "refresh_token")
 	if err != nil {
-		log.Error(fmt.Sprintf("get token error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		log.Info(fmt.Sprintf("get token error: %s", err.Error()))
+		NewErrorResponse(c, http.StatusUnauthorized, "refresh token is missing")
 		return
 	}
 
 	claims, err := h.Services.ParseRefreshToken(value)
 	if err != nil {
-		log.Error(fmt.Sprintf("parse token error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusUnauthorized, err.Error())
+		log.Info(fmt.Sprintf("parse token error: %s", err.Error()))
+		NewErrorResponse(c, http.StatusUnauthorized, "invalid refresh token")
 		return
 	}
 
-	userId := claims.UserId
-	user, err := h.Services.GetUserById(userId)
+	user, err := h.Services.GetUserById(claims.UserId)
 	if err != nil {
-		log.Error(fmt.Sprintf("User not found: %s", err.Error()))
-		NewErrorResponse(c, http.StatusNotFound, err.Error())
+		if errors.Is(err, errs.ErrNotFound) {
+			log.Info(err.Error())
+			NewErrorResponse(c, http.StatusUnauthorized, "invalid refresh token")
+			return
+		}
+		handleError(c, log, err)
 		return
 	}
 
 	tokens, err := h.Services.GenerateTokenByUser(user)
 	if err != nil {
-		log.Error(fmt.Sprintf("tokens generate error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusInternalServerError, err.Error())
+		handleError(c, log, err)
 		return
 	}
 
@@ -183,8 +181,7 @@ func (h *Handler) me(c *gin.Context) {
 
 	user, err := h.Services.GetUserById(userId)
 	if err != nil {
-		log.Error(fmt.Sprintf("User not found: %s", err.Error()))
-		NewErrorResponse(c, http.StatusNotFound, err.Error())
+		handleError(c, log, err)
 		return
 	}
 

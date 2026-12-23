@@ -1,10 +1,10 @@
 package service
 
 import (
-	"database/sql"
 	"errors"
 	"server/internal/common/dto"
 	"server/internal/common/entity"
+	"server/internal/common/errs"
 	"server/internal/common/mapper"
 	"server/internal/config"
 	"server/internal/modules/repository"
@@ -12,8 +12,6 @@ import (
 	"github.com/go-playground/validator/v10"
 	"golang.org/x/crypto/bcrypt"
 )
-
-var ErrInvalidCredentials = errors.New("invalid username or password")
 
 type UserService struct {
 	repos *repository.Repository
@@ -71,15 +69,15 @@ func (s *UserService) GetUserByUsername(username string) (*dto.UserDto, error) {
 func (s *UserService) GetUserByUsernameAndPassword(username string, password string) (*dto.UserDto, error) {
 	userEntity, err := s.repos.GetUserByUsername(username)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrInvalidCredentials
+		if errors.Is(err, errs.ErrNotFound) {
+			return nil, errs.ErrInvalidCredentials
 		}
 		return nil, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(userEntity.Password), []byte(password)); err != nil {
 		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
-			return nil, ErrInvalidCredentials
+			return nil, errs.ErrInvalidCredentials
 		}
 		return nil, err
 	}

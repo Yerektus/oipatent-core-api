@@ -15,22 +15,21 @@ func (h *Handler) createIpObject(c *gin.Context) {
 	log := logrus.WithField("op", op)
 
 	var input dto.CreateIpObjectDto
-	if err := c.BindJSON(&input); err != nil {
-		log.Error(fmt.Sprintf("request body error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	if err := c.ShouldBindJSON(&input); err != nil {
+		log.Info(fmt.Sprintf("request body error: %s", err.Error()))
+		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if err := h.Validator.Struct(input); err != nil {
-		log.Error(fmt.Sprintf("validate error: %s", err.Error()))
+		log.Info(fmt.Sprintf("validate error: %s", err.Error()))
 		NewErrorResponse(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	ipObject, err := h.Services.CreateIpObject(input)
 	if err != nil {
-		log.Error(fmt.Sprintf("create ip object error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		handleError(c, log, err)
 		return
 	}
 
@@ -50,8 +49,7 @@ func (h *Handler) getIpObjectByUserId(c *gin.Context) {
 
 	ipObjects, err := h.Services.GetIpObjectsByUserId(userId)
 	if err != nil {
-		log.Error(fmt.Sprintf("get ip object error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		handleError(c, log, err)
 		return
 	}
 
@@ -69,8 +67,7 @@ func (h *Handler) getIpObjectById(c *gin.Context) {
 
 	ipObject, err := h.Services.GetIpObjectsById(ipObjectId)
 	if err != nil {
-		log.Error(fmt.Sprintf("get ip object error: %s", err.Error()))
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		handleError(c, log, err)
 		return
 	}
 

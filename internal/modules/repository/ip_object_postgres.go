@@ -26,14 +26,15 @@ func (r *IpObjectPostgres) CreateIpObject(ipObject *entity.IpObject) error {
 	if err != nil {
 		return err
 	}
-	return r.db.QueryRow(query, id, ipObject.UserId, ipObject.Title, ipObject.Description, ipObject.Jurisdiction, ipObject.PatentType).Scan(&ipObject.Id, &ipObject.UserId, &ipObject.Title, &ipObject.Description, &ipObject.Jurisdiction, &ipObject.PatentType, &ipObject.CreatedAt, &ipObject.UpdatedAt)
+	err = r.db.QueryRow(query, id, ipObject.UserId, ipObject.Title, ipObject.Description, ipObject.Jurisdiction, ipObject.PatentType).Scan(&ipObject.Id, &ipObject.UserId, &ipObject.Title, &ipObject.Description, &ipObject.Jurisdiction, &ipObject.PatentType, &ipObject.CreatedAt, &ipObject.UpdatedAt)
+	return mapError(err)
 }
 
 func (r *IpObjectPostgres) GetIpObjectsByUserId(userId string) ([]*entity.IpObject, error) {
 	query := fmt.Sprintf("SELECT id, user_id, title, description, jurisdiction, patent_type, created_at, updated_at FROM %s WHERE user_id = $1", ipObjectTable)
 	var ipObjects []*entity.IpObject
 	if err := r.db.Select(&ipObjects, query, userId); err != nil {
-		return nil, err
+		return nil, mapError(err)
 	}
 	return ipObjects, nil
 }
@@ -41,7 +42,9 @@ func (r *IpObjectPostgres) GetIpObjectsByUserId(userId string) ([]*entity.IpObje
 func (r *IpObjectPostgres) GetIpObjectsById(id string) (*entity.IpObject, error) {
 	query := fmt.Sprintf("SELECT id, user_id, title, description, jurisdiction, patent_type, created_at, updated_at FROM %s WHERE id = $1", ipObjectTable)
 	var ipObject entity.IpObject
-	err := r.db.Get(&ipObject, query, id)
+	if err := r.db.Get(&ipObject, query, id); err != nil {
+		return nil, mapError(err)
+	}
 
-	return &ipObject, err
+	return &ipObject, nil
 }

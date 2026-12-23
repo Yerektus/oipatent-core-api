@@ -26,21 +26,26 @@ func (r *UserPostgres) CreateUser(user *entity.User) error {
 	if err != nil {
 		return err
 	}
-	return r.db.QueryRow(query, id, user.Firstname, user.Lastname, user.Username, user.Email, user.Password).Scan(&user.Id, &user.CreatedAt, &user.UpdatedAt, &user.Role)
+	err = r.db.QueryRow(query, id, user.Firstname, user.Lastname, user.Username, user.Email, user.Password).Scan(&user.Id, &user.CreatedAt, &user.UpdatedAt, &user.Role)
+	return mapError(err)
 }
 
 func (r *UserPostgres) GetUserById(id string) (*entity.User, error) {
 	var user entity.User
 	query := fmt.Sprintf("SELECT * FROM %s WHERE id=$1", usersTable)
-	err := r.db.Get(&user, query, id)
+	if err := r.db.Get(&user, query, id); err != nil {
+		return nil, mapError(err)
+	}
 
-	return &user, err
+	return &user, nil
 }
 
 func (r *UserPostgres) GetUserByUsername(username string) (*entity.User, error) {
 	var user entity.User
 	query := fmt.Sprintf("SELECT * FROM %s WHERE lower(username) = lower($1)", usersTable)
-	err := r.db.Get(&user, query, username)
+	if err := r.db.Get(&user, query, username); err != nil {
+		return nil, mapError(err)
+	}
 
-	return &user, err
+	return &user, nil
 }
