@@ -8,8 +8,9 @@ import (
 )
 
 type Authorization interface {
-	IssueTokens(user *dto.UserDto) (*dto.TokensDto, error)
-	ParseRefreshToken(token string) (*RefreshClaims, error)
+	IssueTokens(ctx context.Context, user *dto.UserDto) (*dto.TokensDto, error)
+	RefreshTokens(ctx context.Context, refreshToken string) (*dto.UserDto, *dto.TokensDto, error)
+	RevokeRefreshToken(ctx context.Context, refreshToken string) error
 	ParseAccessToken(token string) (*AccessClaims, error)
 }
 

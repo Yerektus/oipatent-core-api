@@ -12,7 +12,7 @@ import (
 const refreshTokenCookie = "refresh_token"
 
 func (h *Handler) issueTokens(c *gin.Context, log *logrus.Entry, user *dto.UserDto) {
-	tokens, err := h.Services.IssueTokens(user)
+	tokens, err := h.Services.IssueTokens(c.Request.Context(), user)
 	if err != nil {
 		handleError(c, log, err)
 		return
@@ -38,6 +38,10 @@ func (h *Handler) respondWithTokens(c *gin.Context, user *dto.UserDto, tokens *d
 
 func (h *Handler) setRefreshCookie(c *gin.Context, value string, expires time.Time) {
 	h.writeRefreshCookie(c, value, int(time.Until(expires).Seconds()))
+}
+
+func (h *Handler) clearRefreshCookie(c *gin.Context) {
+	h.writeRefreshCookie(c, "", -1)
 }
 
 func (h *Handler) writeRefreshCookie(c *gin.Context, value string, maxAge int) {

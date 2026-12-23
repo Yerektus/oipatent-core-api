@@ -31,6 +31,9 @@ func handleError(c *gin.Context, log *logrus.Entry, err error) {
 	case errors.Is(err, errs.ErrInvalidInput):
 		log.Info(err.Error())
 		NewErrorResponse(c, http.StatusBadRequest, "invalid input")
+	case errors.Is(err, errs.ErrInvalidToken):
+		log.Info(err.Error())
+		NewErrorResponse(c, http.StatusUnauthorized, "invalid token")
 	case errors.Is(err, errs.ErrForbidden):
 		log.Info(err.Error())
 		NewErrorResponse(c, http.StatusForbidden, "forbidden")

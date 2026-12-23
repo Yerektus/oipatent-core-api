@@ -85,25 +85,35 @@ func (h *Handler) refresh(c *gin.Context) {
 		return
 	}
 
-	claims, err := h.Services.ParseRefreshToken(value)
+	user, tokens, err := h.Services.RefreshTokens(c.Request.Context(), value)
 	if err != nil {
-		log.Infof("parse token error: %s", err.Error())
-		NewErrorResponse(c, http.StatusUnauthorized, "invalid refresh token")
-		return
-	}
-
-	user, err := h.Services.GetUserById(c.Request.Context(), claims.UserId)
-	if err != nil {
-		if errors.Is(err, errs.ErrNotFound) {
-			log.Info(err.Error())
-			NewErrorResponse(c, http.StatusUnauthorized, "invalid refresh token")
-			return
+		if errors.Is(err, errs.ErrInvalidToken) {
+			h.clearRefreshCookie(c)
 		}
 		handleError(c, log, err)
 		return
 	}
 
-	h.issueTokens(c, log, user)
+	h.respondWithTokens(c, user, tokens)
+}
+
+func (h *Handler) logout(c *gin.Context) {
+	op := "handler.auth_handler.logout"
+
+	log := logrus.WithField("op", op)
+
+	if value, err := c.Cookie(refreshTokenCookie); err == nil {
+		if err := h.Services.RevokeRefreshToken(c.Request.Context(), value); err != nil {
+			if !errors.Is(err, errs.ErrInvalidToken) {
+				handleError(c, log, err)
+				return
+			}
+			log.Info(err.Error())
+		}
+	}
+
+	h.clearRefreshCookie(c)
+	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) me(c *gin.Context) {

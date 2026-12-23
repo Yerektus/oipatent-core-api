@@ -19,14 +19,22 @@ type IpObject interface {
 	GetIpObjectsById(ctx context.Context, id string) (*entity.IpObject, error)
 }
 
+type RefreshToken interface {
+	CreateRefreshToken(ctx context.Context, token *entity.RefreshToken) error
+	RevokeRefreshToken(ctx context.Context, id string, userId string) (bool, error)
+	RevokeAllUserRefreshTokens(ctx context.Context, userId string) error
+}
+
 type Repository struct {
 	UserRepository
 	IpObject
+	RefreshToken
 }
 
 func NewRepository(db *sqlx.DB) *Repository {
 	return &Repository{
 		UserRepository: NewUserPostgres(db),
 		IpObject:       NewIpObjectPostgres(db),
+		RefreshToken:   NewRefreshTokenPostgres(db),
 	}
 }
