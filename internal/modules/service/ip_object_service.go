@@ -1,11 +1,11 @@
 package service
 
 import (
+	"context"
 	"server/internal/common/dto"
 	"server/internal/common/entity"
 	"server/internal/common/errs"
 	"server/internal/common/mapper"
-	"server/internal/config"
 	"server/internal/modules/repository"
 	"strings"
 )
@@ -26,17 +26,15 @@ func (r Requester) canAccessUser(userId string) bool {
 
 type IpObjectService struct {
 	repository *repository.Repository
-	cfg        *config.Config
 }
 
-func NewIpOjbectService(repository *repository.Repository, cfg *config.Config) *IpObjectService {
+func NewIpObjectService(repository *repository.Repository) *IpObjectService {
 	return &IpObjectService{
 		repository: repository,
-		cfg:        cfg,
 	}
 }
 
-func (s *IpObjectService) CreateIpObject(userId string, ipObject dto.CreateIpObjectDto) (*dto.IpObjectDto, error) {
+func (s *IpObjectService) CreateIpObject(ctx context.Context, userId string, ipObject dto.CreateIpObjectDto) (*dto.IpObjectDto, error) {
 	ipObjectEntity := &entity.IpObject{
 		UserId:       userId,
 		Title:        ipObject.Title,
@@ -45,19 +43,19 @@ func (s *IpObjectService) CreateIpObject(userId string, ipObject dto.CreateIpObj
 		PatentType:   ipObject.PatentType,
 	}
 
-	if err := s.repository.CreateIpObject(ipObjectEntity); err != nil {
+	if err := s.repository.CreateIpObject(ctx, ipObjectEntity); err != nil {
 		return nil, err
 	}
 
 	return mapper.MapIpObjectEntityToIpObjectDto(ipObjectEntity), nil
 }
 
-func (s *IpObjectService) GetIpObjectsByUserId(requester Requester, userId string) ([]*dto.IpObjectDto, error) {
+func (s *IpObjectService) GetIpObjectsByUserId(ctx context.Context, requester Requester, userId string) ([]*dto.IpObjectDto, error) {
 	if !requester.canAccessUser(userId) {
 		return nil, errs.ErrForbidden
 	}
 
-	ipObjectEntities, err := s.repository.GetIpObjectsByUserId(userId)
+	ipObjectEntities, err := s.repository.GetIpObjectsByUserId(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +63,8 @@ func (s *IpObjectService) GetIpObjectsByUserId(requester Requester, userId strin
 	return mapper.MapIpObjectEntitiesToIpObjectDtos(ipObjectEntities), nil
 }
 
-func (s *IpObjectService) GetIpObjectsById(requester Requester, id string) (*dto.IpObjectDto, error) {
-	ipObjectEntity, err := s.repository.GetIpObjectsById(id)
+func (s *IpObjectService) GetIpObjectsById(ctx context.Context, requester Requester, id string) (*dto.IpObjectDto, error) {
+	ipObjectEntity, err := s.repository.GetIpObjectsById(ctx, id)
 	if err != nil {
 		return nil, err
 	}

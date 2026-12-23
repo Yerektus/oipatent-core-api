@@ -1,7 +1,10 @@
 package handler
 
 import (
+	"context"
+	"server/internal/config"
 	"server/internal/modules/service"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -9,19 +12,24 @@ import (
 )
 
 type Handler struct {
-	Services  *service.Service
-	Validator *validator.Validate
+	Services       *service.Service
+	Validator      *validator.Validate
+	cookie         config.Cookie
+	requestTimeout time.Duration
 }
 
 type Deps struct {
 	Services  *service.Service
 	Validator *validator.Validate
+	Cfg       *config.Config
 }
 
 func NewHandler(deps *Deps) *Handler {
 	return &Handler{
-		Services:  deps.Services,
-		Validator: deps.Validator,
+		Services:       deps.Services,
+		Validator:      deps.Validator,
+		cookie:         deps.Cfg.Cookie,
+		requestTimeout: deps.Cfg.HTTPServer.Timeout,
 	}
 }
 
@@ -30,6 +38,7 @@ func (h *Handler) InitRoutes() *gin.Engine {
 
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
+	router.Use(h.timeout)
 
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     []string{"http://localhost:3000"},
@@ -43,7 +52,7 @@ func (h *Handler) InitRoutes() *gin.Engine {
 	{
 		auth.POST("/sign-up", h.signUp)
 		auth.POST("/sign-in", h.signIn)
-		auth.GET("/refresh", h.Refresh)
+		auth.GET("/refresh", h.refresh)
 	}
 
 	profile := router.Group("/")
@@ -59,4 +68,17 @@ func (h *Handler) InitRoutes() *gin.Engine {
 	}
 
 	return router
+}
+
+func (h *Handler) timeout(c *gin.Context) {
+	if h.requestTimeout <= 0 {
+		c.Next()
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), h.requestTimeout)
+	defer cancel()
+
+	c.Request = c.Request.WithContext(ctx)
+	c.Next()
 }

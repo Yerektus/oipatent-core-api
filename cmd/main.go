@@ -59,6 +59,7 @@ func main() {
 	handlers := handler.NewHandler(&handler.Deps{
 		Services:  services,
 		Validator: v,
+		Cfg:       cfg,
 	})
 
 	srv := &http.Server{

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"fmt"
 	"net/http"
 	"server/internal/common/dto"
 
@@ -23,24 +22,24 @@ func (h *Handler) createIpObject(c *gin.Context) {
 
 	var input dto.CreateIpObjectDto
 	if err := c.ShouldBindJSON(&input); err != nil {
-		log.Info(fmt.Sprintf("request body error: %s", err.Error()))
+		log.Infof("request body error: %s", err.Error())
 		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	if err := h.Validator.Struct(input); err != nil {
-		log.Info(fmt.Sprintf("validate error: %s", err.Error()))
+		log.Infof("validate error: %s", err.Error())
 		NewErrorResponse(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	ipObject, err := h.Services.CreateIpObject(requester.UserId, input)
+	ipObject, err := h.Services.CreateIpObject(c.Request.Context(), requester.UserId, input)
 	if err != nil {
 		handleError(c, log, err)
 		return
 	}
 
-	log.Info(fmt.Sprintf("ip object created by id: %s", ipObject.Id))
+	log.Infof("ip object created by id: %s", ipObject.Id)
 
 	Response(c, gin.H{
 		"ip_object": ipObject,
@@ -61,7 +60,7 @@ func (h *Handler) getIpObjectByUserId(c *gin.Context) {
 
 	userId := c.Param("id")
 
-	ipObjects, err := h.Services.GetIpObjectsByUserId(requester, userId)
+	ipObjects, err := h.Services.GetIpObjectsByUserId(c.Request.Context(), requester, userId)
 	if err != nil {
 		handleError(c, log, err)
 		return
@@ -86,7 +85,7 @@ func (h *Handler) getIpObjectById(c *gin.Context) {
 
 	ipObjectId := c.Param("id")
 
-	ipObject, err := h.Services.GetIpObjectsById(requester, ipObjectId)
+	ipObject, err := h.Services.GetIpObjectsById(c.Request.Context(), requester, ipObjectId)
 	if err != nil {
 		handleError(c, log, err)
 		return

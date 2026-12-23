@@ -1,33 +1,28 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"server/internal/common/dto"
 	"server/internal/common/entity"
 	"server/internal/common/errs"
 	"server/internal/common/mapper"
-	"server/internal/config"
 	"server/internal/modules/repository"
 
-	"github.com/go-playground/validator/v10"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type UserService struct {
 	repos *repository.Repository
-	cfg   *config.Config
-	v     *validator.Validate
 }
 
-func NewUserService(repository *repository.Repository, cfg *config.Config, v *validator.Validate) *UserService {
+func NewUserService(repository *repository.Repository) *UserService {
 	return &UserService{
 		repos: repository,
-		cfg:   cfg,
-		v:     v,
 	}
 }
 
-func (s *UserService) CreateUser(user dto.SignUpDto) (*dto.UserDto, error) {
+func (s *UserService) CreateUser(ctx context.Context, user dto.SignUpDto) (*dto.UserDto, error) {
 	hash, err := hashPassword(user.Password)
 	if err != nil {
 		return nil, err
@@ -41,15 +36,15 @@ func (s *UserService) CreateUser(user dto.SignUpDto) (*dto.UserDto, error) {
 		Password:  hash,
 	}
 
-	if err := s.repos.CreateUser(userEntity); err != nil {
+	if err := s.repos.CreateUser(ctx, userEntity); err != nil {
 		return nil, err
 	}
 
 	return mapper.MapUserEntityToUserDto(userEntity), nil
 }
 
-func (s *UserService) GetUserById(id string) (*dto.UserDto, error) {
-	userEntity, err := s.repos.GetUserById(id)
+func (s *UserService) GetUserById(ctx context.Context, id string) (*dto.UserDto, error) {
+	userEntity, err := s.repos.GetUserById(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -57,8 +52,8 @@ func (s *UserService) GetUserById(id string) (*dto.UserDto, error) {
 	return mapper.MapUserEntityToUserDto(userEntity), nil
 }
 
-func (s *UserService) GetUserByUsername(username string) (*dto.UserDto, error) {
-	userEntity, err := s.repos.GetUserByUsername(username)
+func (s *UserService) GetUserByUsername(ctx context.Context, username string) (*dto.UserDto, error) {
+	userEntity, err := s.repos.GetUserByUsername(ctx, username)
 	if err != nil {
 		return nil, err
 	}
@@ -66,8 +61,8 @@ func (s *UserService) GetUserByUsername(username string) (*dto.UserDto, error) {
 	return mapper.MapUserEntityToUserDto(userEntity), nil
 }
 
-func (s *UserService) GetUserByUsernameAndPassword(username string, password string) (*dto.UserDto, error) {
-	userEntity, err := s.repos.GetUserByUsername(username)
+func (s *UserService) GetUserByUsernameAndPassword(ctx context.Context, username string, password string) (*dto.UserDto, error) {
+	userEntity, err := s.repos.GetUserByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, errs.ErrNotFound) {
 			return nil, errs.ErrInvalidCredentials

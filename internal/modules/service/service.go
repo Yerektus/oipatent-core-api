@@ -1,33 +1,29 @@
 package service
 
 import (
+	"context"
 	"server/internal/common/dto"
 	"server/internal/config"
 	"server/internal/modules/repository"
-
-	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator/v10"
 )
 
 type Authorization interface {
-	GenerateTokenByUser(user *dto.UserDto) (*dto.TokensDto, error)
-	SetCookie(c *gin.Context, name, value string, maxAge int)
-	GetCookie(c *gin.Context, name string) (string, error)
-	ParseAccessToken(token string) (*AccessClaims, error)
+	IssueTokens(user *dto.UserDto) (*dto.TokensDto, error)
 	ParseRefreshToken(token string) (*RefreshClaims, error)
+	ParseAccessToken(token string) (*AccessClaims, error)
 }
 
 type User interface {
-	CreateUser(user dto.SignUpDto) (*dto.UserDto, error)
-	GetUserById(id string) (*dto.UserDto, error)
-	GetUserByUsername(username string) (*dto.UserDto, error)
-	GetUserByUsernameAndPassword(username string, password string) (*dto.UserDto, error)
+	CreateUser(ctx context.Context, user dto.SignUpDto) (*dto.UserDto, error)
+	GetUserById(ctx context.Context, id string) (*dto.UserDto, error)
+	GetUserByUsername(ctx context.Context, username string) (*dto.UserDto, error)
+	GetUserByUsernameAndPassword(ctx context.Context, username string, password string) (*dto.UserDto, error)
 }
 
 type IpObject interface {
-	CreateIpObject(userId string, ipObject dto.CreateIpObjectDto) (*dto.IpObjectDto, error)
-	GetIpObjectsByUserId(requester Requester, userId string) ([]*dto.IpObjectDto, error)
-	GetIpObjectsById(requester Requester, id string) (*dto.IpObjectDto, error)
+	CreateIpObject(ctx context.Context, userId string, ipObject dto.CreateIpObjectDto) (*dto.IpObjectDto, error)
+	GetIpObjectsByUserId(ctx context.Context, requester Requester, userId string) ([]*dto.IpObjectDto, error)
+	GetIpObjectsById(ctx context.Context, requester Requester, id string) (*dto.IpObjectDto, error)
 }
 
 type Service struct {
@@ -37,15 +33,14 @@ type Service struct {
 }
 
 type Deps struct {
-	Repos     *repository.Repository
-	Cfg       *config.Config
-	Validator *validator.Validate
+	Repos *repository.Repository
+	Cfg   *config.Config
 }
 
 func NewService(deps *Deps) *Service {
 	return &Service{
-		Authorization: NewAuthorizationService(deps.Repos, deps.Cfg, deps.Validator),
-		User:          NewUserService(deps.Repos, deps.Cfg, deps.Validator),
-		IpObject:      NewIpOjbectService(deps.Repos, deps.Cfg),
+		Authorization: NewAuthorizationService(deps.Repos, deps.Cfg),
+		User:          NewUserService(deps.Repos),
+		IpObject:      NewIpObjectService(deps.Repos),
 	}
 }

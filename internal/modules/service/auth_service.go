@@ -1,28 +1,23 @@
 package service
 
 import (
-	"net/http"
 	"server/internal/common/dto"
 	"server/internal/config"
 	"server/internal/modules/repository"
 	"time"
 
-	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator/v10"
 	"github.com/golang-jwt/jwt/v5"
 )
 
 type AuthorizationService struct {
 	repos *repository.Repository
 	cfg   *config.Config
-	v     *validator.Validate
 }
 
-func NewAuthorizationService(repository *repository.Repository, cfg *config.Config, v *validator.Validate) *AuthorizationService {
+func NewAuthorizationService(repository *repository.Repository, cfg *config.Config) *AuthorizationService {
 	return &AuthorizationService{
 		repos: repository,
 		cfg:   cfg,
-		v:     v,
 	}
 }
 
@@ -42,7 +37,7 @@ type RefreshClaims struct {
 	jwt.RegisteredClaims
 }
 
-func (s *AuthorizationService) GenerateTokenByUser(user *dto.UserDto) (*dto.TokensDto, error) {
+func (s *AuthorizationService) IssueTokens(user *dto.UserDto) (*dto.TokensDto, error) {
 	accessToken, aexp, err := s.SignAccess(user.Id, user.Role)
 	if err != nil {
 		return nil, err
@@ -126,26 +121,4 @@ func (s *AuthorizationService) parseToken(tokenString string, claims jwt.Claims,
 	)
 
 	return err
-}
-
-func (s *AuthorizationService) SetCookie(c *gin.Context, name, value string, maxAge int) {
-	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(
-		name,
-		value,
-		maxAge,
-		s.cfg.Cookie.Path,
-		s.cfg.Cookie.Domain,
-		s.cfg.Cookie.Secure,
-		s.cfg.Cookie.HttpOnly,
-	)
-}
-
-func (s *AuthorizationService) GetCookie(c *gin.Context, name string) (string, error) {
-	token, err := c.Cookie(name)
-	if err != nil {
-		return "", err
-	}
-
-	return token, nil
 }
