@@ -1,1 +1,3 @@
 /config/local.yaml
+bin/
+coverage.out
