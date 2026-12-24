@@ -15,8 +15,11 @@ type UserRepository interface {
 
 type IpObject interface {
 	CreateIpObject(ctx context.Context, ipObject *entity.IpObject) error
-	GetIpObjectsByUserId(ctx context.Context, userId string) ([]*entity.IpObject, error)
+	GetIpObjectsByUserId(ctx context.Context, userId string, limit int, offset int) ([]*entity.IpObject, error)
+	CountIpObjectsByUserId(ctx context.Context, userId string) (int, error)
 	GetIpObjectsById(ctx context.Context, id string) (*entity.IpObject, error)
+	UpdateIpObject(ctx context.Context, id string, update entity.IpObjectUpdate) (*entity.IpObject, error)
+	DeleteIpObject(ctx context.Context, id string) error
 }
 
 type RefreshToken interface {

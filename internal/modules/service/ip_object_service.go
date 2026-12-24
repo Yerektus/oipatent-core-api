@@ -13,6 +13,8 @@ import (
 const (
 	RoleAdmin     = "admin"
 	RoleModerator = "moderator"
+
+	DefaultPageLimit = 20
 )
 
 type Requester struct {
@@ -20,8 +22,16 @@ type Requester struct {
 	Role   string
 }
 
-func (r Requester) canAccessUser(userId string) bool {
-	return strings.EqualFold(r.UserId, userId) || r.Role == RoleAdmin || r.Role == RoleModerator
+func (r Requester) isOwner(userId string) bool {
+	return strings.EqualFold(r.UserId, userId)
+}
+
+func (r Requester) canReadUser(userId string) bool {
+	return r.isOwner(userId) || r.Role == RoleAdmin || r.Role == RoleModerator
+}
+
+func (r Requester) canModifyUser(userId string) bool {
+	return r.isOwner(userId) || r.Role == RoleAdmin
 }
 
 type IpObjectService struct {
@@ -50,17 +60,35 @@ func (s *IpObjectService) CreateIpObject(ctx context.Context, userId string, ipO
 	return mapper.MapIpObjectEntityToIpObjectDto(ipObjectEntity), nil
 }
 
-func (s *IpObjectService) GetIpObjectsByUserId(ctx context.Context, requester Requester, userId string) ([]*dto.IpObjectDto, error) {
-	if !requester.canAccessUser(userId) {
+func (s *IpObjectService) GetIpObjectsByUserId(ctx context.Context, requester Requester, userId string, page dto.PaginationQuery) (*dto.IpObjectsPageDto, error) {
+	if !requester.canReadUser(userId) {
 		return nil, errs.ErrForbidden
 	}
 
-	ipObjectEntities, err := s.repository.GetIpObjectsByUserId(ctx, userId)
+	limit := page.Limit
+	if limit <= 0 {
+		limit = DefaultPageLimit
+	}
+	offset := max(page.Offset, 0)
+
+	ipObjectEntities, err := s.repository.GetIpObjectsByUserId(ctx, userId, limit, offset)
 	if err != nil {
 		return nil, err
 	}
 
-	return mapper.MapIpObjectEntitiesToIpObjectDtos(ipObjectEntities), nil
+	total, err := s.repository.CountIpObjectsByUserId(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+
+	return &dto.IpObjectsPageDto{
+		IpObjects: mapper.MapIpObjectEntitiesToIpObjectDtos(ipObjectEntities),
+		Pagination: dto.PaginationDto{
+			Limit:  limit,
+			Offset: offset,
+			Total:  total,
+		},
+	}, nil
 }
 
 func (s *IpObjectService) GetIpObjectsById(ctx context.Context, requester Requester, id string) (*dto.IpObjectDto, error) {
@@ -69,9 +97,49 @@ func (s *IpObjectService) GetIpObjectsById(ctx context.Context, requester Reques
 		return nil, err
 	}
 
-	if !requester.canAccessUser(ipObjectEntity.UserId) {
+	if !requester.canReadUser(ipObjectEntity.UserId) {
 		return nil, errs.ErrForbidden
 	}
 
 	return mapper.MapIpObjectEntityToIpObjectDto(ipObjectEntity), nil
+}
+
+func (s *IpObjectService) UpdateIpObject(ctx context.Context, requester Requester, id string, input dto.UpdateIpObjectDto) (*dto.IpObjectDto, error) {
+	if input.IsEmpty() {
+		return nil, errs.ErrInvalidInput
+	}
+
+	existing, err := s.repository.GetIpObjectsById(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if !requester.canModifyUser(existing.UserId) {
+		return nil, errs.ErrForbidden
+	}
+
+	updated, err := s.repository.UpdateIpObject(ctx, id, entity.IpObjectUpdate{
+		Title:        input.Title,
+		Description:  input.Description,
+		Jurisdiction: input.Jurisdiction,
+		PatentType:   input.PatentType,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return mapper.MapIpObjectEntityToIpObjectDto(updated), nil
+}
+
+func (s *IpObjectService) DeleteIpObject(ctx context.Context, requester Requester, id string) error {
+	existing, err := s.repository.GetIpObjectsById(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if !requester.canModifyUser(existing.UserId) {
+		return errs.ErrForbidden
+	}
+
+	return s.repository.DeleteIpObject(ctx, id)
 }

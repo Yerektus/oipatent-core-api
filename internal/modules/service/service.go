@@ -23,8 +23,10 @@ type User interface {
 
 type IpObject interface {
 	CreateIpObject(ctx context.Context, userId string, ipObject dto.CreateIpObjectDto) (*dto.IpObjectDto, error)
-	GetIpObjectsByUserId(ctx context.Context, requester Requester, userId string) ([]*dto.IpObjectDto, error)
+	GetIpObjectsByUserId(ctx context.Context, requester Requester, userId string, page dto.PaginationQuery) (*dto.IpObjectsPageDto, error)
 	GetIpObjectsById(ctx context.Context, requester Requester, id string) (*dto.IpObjectDto, error)
+	UpdateIpObject(ctx context.Context, requester Requester, id string, input dto.UpdateIpObjectDto) (*dto.IpObjectDto, error)
+	DeleteIpObject(ctx context.Context, requester Requester, id string) error
 }
 
 type Service struct {

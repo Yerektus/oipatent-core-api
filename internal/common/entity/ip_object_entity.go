@@ -12,3 +12,10 @@ type IpObject struct {
 	CreatedAt    time.Time `db:"created_at"`
 	UpdatedAt    time.Time `db:"updated_at"`
 }
+
+type IpObjectUpdate struct {
+	Title        *string
+	Description  *string
+	Jurisdiction *string
+	PatentType   *string
+}

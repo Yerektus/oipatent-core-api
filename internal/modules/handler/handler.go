@@ -68,6 +68,8 @@ func (h *Handler) InitRoutes() *gin.Engine {
 		ipObject.POST("", h.createIpObject)
 		ipObject.GET("/user/:id", h.getIpObjectByUserId)
 		ipObject.GET("/:id", h.getIpObjectById)
+		ipObject.PATCH("/:id", h.updateIpObject)
+		ipObject.DELETE("/:id", h.deleteIpObject)
 	}
 
 	return router

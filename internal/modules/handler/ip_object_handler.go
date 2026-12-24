@@ -9,27 +9,15 @@ import (
 )
 
 func (h *Handler) createIpObject(c *gin.Context) {
-	op := "handler.ip_object.handler.createIpObject"
+	log := logrus.WithField("op", "handler.ip_object_handler.createIpObject")
 
-	log := logrus.WithField("op", op)
-
-	requester, ok := getRequester(c)
+	requester, ok := h.requireRequester(c, log)
 	if !ok {
-		log.Error("user id is missing in context")
-		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
 	var input dto.CreateIpObjectDto
-	if err := c.ShouldBindJSON(&input); err != nil {
-		log.Infof("request body error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	if err := h.Validator.Struct(input); err != nil {
-		log.Infof("validate error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	if !h.bindJSON(c, log, &input) {
 		return
 	}
 
@@ -41,51 +29,52 @@ func (h *Handler) createIpObject(c *gin.Context) {
 
 	log.Infof("ip object created by id: %s", ipObject.Id)
 
-	Response(c, gin.H{
+	ResponseWithStatus(c, http.StatusCreated, gin.H{
 		"ip_object": ipObject,
 	})
 }
 
 func (h *Handler) getIpObjectByUserId(c *gin.Context) {
-	op := "handler.ip_object.handler.getIpObjectByUserId"
+	log := logrus.WithField("op", "handler.ip_object_handler.getIpObjectByUserId")
 
-	log := logrus.WithField("op", op)
-
-	requester, ok := getRequester(c)
+	requester, ok := h.requireRequester(c, log)
 	if !ok {
-		log.Error("user id is missing in context")
-		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	userId := c.Param("id")
+	var page dto.PaginationQuery
+	if err := c.ShouldBindQuery(&page); err != nil {
+		log.Infof("query error: %s", err.Error())
+		NewErrorResponse(c, http.StatusBadRequest, "invalid pagination parameters")
+		return
+	}
+	if err := h.Validator.Struct(page); err != nil {
+		log.Infof("validate error: %s", err.Error())
+		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		return
+	}
 
-	ipObjects, err := h.Services.GetIpObjectsByUserId(c.Request.Context(), requester, userId)
+	result, err := h.Services.GetIpObjectsByUserId(c.Request.Context(), requester, c.Param("id"), page)
 	if err != nil {
 		handleError(c, log, err)
 		return
 	}
 
 	Response(c, gin.H{
-		"ip_objects": ipObjects,
+		"ip_objects": result.IpObjects,
+		"pagination": result.Pagination,
 	})
 }
 
 func (h *Handler) getIpObjectById(c *gin.Context) {
-	op := "handler.ip_object.handler.getIpObjectById"
+	log := logrus.WithField("op", "handler.ip_object_handler.getIpObjectById")
 
-	log := logrus.WithField("op", op)
-
-	requester, ok := getRequester(c)
+	requester, ok := h.requireRequester(c, log)
 	if !ok {
-		log.Error("user id is missing in context")
-		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
-	ipObjectId := c.Param("id")
-
-	ipObject, err := h.Services.GetIpObjectsById(c.Request.Context(), requester, ipObjectId)
+	ipObject, err := h.Services.GetIpObjectsById(c.Request.Context(), requester, c.Param("id"))
 	if err != nil {
 		handleError(c, log, err)
 		return
@@ -94,4 +83,53 @@ func (h *Handler) getIpObjectById(c *gin.Context) {
 	Response(c, gin.H{
 		"ip_object": ipObject,
 	})
+}
+
+func (h *Handler) updateIpObject(c *gin.Context) {
+	log := logrus.WithField("op", "handler.ip_object_handler.updateIpObject")
+
+	requester, ok := h.requireRequester(c, log)
+	if !ok {
+		return
+	}
+
+	var input dto.UpdateIpObjectDto
+	if !h.bindJSON(c, log, &input) {
+		return
+	}
+	if input.IsEmpty() {
+		NewErrorResponse(c, http.StatusBadRequest, "no fields to update")
+		return
+	}
+
+	ipObject, err := h.Services.UpdateIpObject(c.Request.Context(), requester, c.Param("id"), input)
+	if err != nil {
+		handleError(c, log, err)
+		return
+	}
+
+	log.Infof("ip object updated: %s", ipObject.Id)
+
+	Response(c, gin.H{
+		"ip_object": ipObject,
+	})
+}
+
+func (h *Handler) deleteIpObject(c *gin.Context) {
+	log := logrus.WithField("op", "handler.ip_object_handler.deleteIpObject")
+
+	requester, ok := h.requireRequester(c, log)
+	if !ok {
+		return
+	}
+
+	id := c.Param("id")
+	if err := h.Services.DeleteIpObject(c.Request.Context(), requester, id); err != nil {
+		handleError(c, log, err)
+		return
+	}
+
+	log.Infof("ip object deleted: %s", id)
+
+	c.Status(http.StatusNoContent)
 }

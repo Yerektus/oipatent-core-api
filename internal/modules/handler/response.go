@@ -7,7 +7,11 @@ import (
 )
 
 func Response(c *gin.Context, data gin.H) {
-	c.JSON(http.StatusOK, gin.H{
+	ResponseWithStatus(c, http.StatusOK, data)
+}
+
+func ResponseWithStatus(c *gin.Context, status int, data gin.H) {
+	c.JSON(status, gin.H{
 		"data": data,
 	})
 }

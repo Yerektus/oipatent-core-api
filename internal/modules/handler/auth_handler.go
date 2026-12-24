@@ -11,21 +11,10 @@ import (
 )
 
 func (h *Handler) signUp(c *gin.Context) {
-	op := "handler.auth_handler.singUp"
-
-	log := logrus.WithField("op", op)
+	log := logrus.WithField("op", "handler.auth_handler.signUp")
 
 	var input dto.SignUpDto
-
-	if err := c.ShouldBindJSON(&input); err != nil {
-		log.Infof("request body error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	if err := h.Validator.Struct(input); err != nil {
-		log.Infof("validate error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	if !h.bindJSON(c, log, &input) {
 		return
 	}
 
@@ -46,21 +35,10 @@ func (h *Handler) signUp(c *gin.Context) {
 }
 
 func (h *Handler) signIn(c *gin.Context) {
-	op := "handler.auth_handler.singIn"
-
-	log := logrus.WithField("op", op)
+	log := logrus.WithField("op", "handler.auth_handler.signIn")
 
 	var input dto.SignInDto
-
-	if err := c.ShouldBindJSON(&input); err != nil {
-		log.Infof("request body error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	if err := h.Validator.Struct(input); err != nil {
-		log.Infof("validate error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	if !h.bindJSON(c, log, &input) {
 		return
 	}
 
@@ -74,9 +52,7 @@ func (h *Handler) signIn(c *gin.Context) {
 }
 
 func (h *Handler) refresh(c *gin.Context) {
-	op := "handler.auth_handler.refresh"
-
-	log := logrus.WithField("op", op)
+	log := logrus.WithField("op", "handler.auth_handler.refresh")
 
 	value, err := c.Cookie(refreshTokenCookie)
 	if err != nil {
@@ -98,9 +74,7 @@ func (h *Handler) refresh(c *gin.Context) {
 }
 
 func (h *Handler) logout(c *gin.Context) {
-	op := "handler.auth_handler.logout"
-
-	log := logrus.WithField("op", op)
+	log := logrus.WithField("op", "handler.auth_handler.logout")
 
 	if value, err := c.Cookie(refreshTokenCookie); err == nil {
 		if err := h.Services.RevokeRefreshToken(c.Request.Context(), value); err != nil {
@@ -117,14 +91,10 @@ func (h *Handler) logout(c *gin.Context) {
 }
 
 func (h *Handler) me(c *gin.Context) {
-	op := "handler.auth_handler.me"
+	log := logrus.WithField("op", "handler.auth_handler.me")
 
-	log := logrus.WithField("op", op)
-
-	requester, ok := getRequester(c)
+	requester, ok := h.requireRequester(c, log)
 	if !ok {
-		log.Error("user id is missing in context")
-		NewErrorResponse(c, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
