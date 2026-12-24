@@ -14,29 +14,40 @@ import (
 type Handler struct {
 	Services       *service.Service
 	Validator      *validator.Validate
+	db             Pinger
 	cookie         config.Cookie
 	allowedOrigins []string
+	trustedProxies []string
 	requestTimeout time.Duration
+	rateLimit      config.RateLimit
 }
 
 type Deps struct {
 	Services  *service.Service
 	Validator *validator.Validate
 	Cfg       *config.Config
+	DB        Pinger
 }
 
 func NewHandler(deps *Deps) *Handler {
 	return &Handler{
 		Services:       deps.Services,
 		Validator:      deps.Validator,
+		db:             deps.DB,
 		cookie:         deps.Cfg.Cookie,
 		allowedOrigins: deps.Cfg.CORS.AllowedOrigins,
+		trustedProxies: deps.Cfg.HTTPServer.TrustedProxies,
 		requestTimeout: deps.Cfg.HTTPServer.Timeout,
+		rateLimit:      deps.Cfg.RateLimit,
 	}
 }
 
-func (h *Handler) InitRoutes() *gin.Engine {
+func (h *Handler) InitRoutes() (*gin.Engine, error) {
 	router := gin.New()
+
+	if err := router.SetTrustedProxies(h.trustedProxies); err != nil {
+		return nil, err
+	}
 
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
@@ -50,7 +61,12 @@ func (h *Handler) InitRoutes() *gin.Engine {
 		AllowCredentials: true,
 	}))
 
+	router.GET("/health", h.health)
+	router.GET("/swagger", h.swaggerUI)
+	router.GET("/swagger/openapi.yaml", h.openAPISpec)
+
 	auth := router.Group("/auth")
+	auth.Use(rateLimit(h.rateLimit.AuthRequestsPerMinute, h.rateLimit.AuthBurst))
 	{
 		auth.POST("/sign-up", h.signUp)
 		auth.POST("/sign-in", h.signIn)
@@ -72,7 +88,7 @@ func (h *Handler) InitRoutes() *gin.Engine {
 		ipObject.DELETE("/:id", h.deleteIpObject)
 	}
 
-	return router
+	return router, nil
 }
 
 func (h *Handler) timeout(c *gin.Context) {

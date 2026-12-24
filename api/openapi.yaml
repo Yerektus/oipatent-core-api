@@ -1,0 +1,438 @@
+openapi: 3.0.3
+info:
+  title: OiPatent Core API
+  version: 1.0.0
+  description: REST API for user authentication and intellectual property objects.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: auth
+  - name: ip-objects
+  - name: system
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Service and database health
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /auth/sign-up:
+    post:
+      tags: [auth]
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/AuthResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+  /auth/sign-in:
+    post:
+      tags: [auth]
+      summary: Sign in with username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/AuthResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Rotate the refresh token and issue a new access token
+      description: Reads the refresh_token cookie. Reusing a revoked token revokes all sessions of the user.
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          $ref: "#/components/responses/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Revoke the refresh token and clear the cookie
+      security:
+        - refreshCookie: []
+      responses:
+        "204":
+          description: Logged out
+        "429":
+          $ref: "#/components/responses/Error"
+  /me:
+    get:
+      tags: [auth]
+      summary: Current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Error"
+  /ip-objects:
+    post:
+      tags: [ip-objects]
+      summary: Create an IP object owned by the current user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIpObjectRequest"
+      responses:
+        "201":
+          $ref: "#/components/responses/IpObjectResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+  /ip-objects/user/{id}:
+    get:
+      tags: [ip-objects]
+      summary: List IP objects of a user
+      description: Owners see their own objects; admins and moderators see any user's objects.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Page of IP objects
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      ip_objects:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/IpObject"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /ip-objects/{id}:
+    get:
+      tags: [ip-objects]
+      summary: Get an IP object
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          $ref: "#/components/responses/IpObjectResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags: [ip-objects]
+      summary: Update an IP object
+      description: Only the owner or an admin can update. Omitted fields are left unchanged.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIpObjectRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/IpObjectResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [ip-objects]
+      summary: Delete an IP object
+      description: Only the owner or an admin can delete.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    AuthResponse:
+      description: Access token and user; the refresh token is set as an HttpOnly cookie
+      headers:
+        Set-Cookie:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  auth:
+                    $ref: "#/components/schemas/Token"
+                  user:
+                    $ref: "#/components/schemas/User"
+    IpObjectResponse:
+      description: IP object
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  ip_object:
+                    $ref: "#/components/schemas/IpObject"
+  schemas:
+    Error:
+      type: object
+      properties:
+        Message:
+          type: string
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        database:
+          type: string
+          example: up
+    SignUpRequest:
+      type: object
+      required: [firstname, lastname, username, email, password]
+      properties:
+        firstname:
+          type: string
+          maxLength: 50
+        lastname:
+          type: string
+          maxLength: 50
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: At least 8 characters with an uppercase letter and a digit
+    SignInRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+        password:
+          type: string
+          maxLength: 72
+    Token:
+      type: object
+      properties:
+        access_token:
+          type: string
+        access_expires:
+          type: string
+          format: date-time
+        token_type:
+          type: string
+          example: Bearer
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstname:
+          type: string
+        lastname:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [admin, moderator, user]
+    PatentType:
+      type: string
+      enum: [invention, utility_model, industrial_design]
+    CreateIpObjectRequest:
+      type: object
+      required: [title, description, jurisdiction, patent_type]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 50
+        description:
+          type: string
+          minLength: 10
+          maxLength: 1024
+        jurisdiction:
+          type: string
+          minLength: 1
+          maxLength: 10
+        patent_type:
+          $ref: "#/components/schemas/PatentType"
+    UpdateIpObjectRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 50
+        description:
+          type: string
+          minLength: 10
+          maxLength: 1024
+        jurisdiction:
+          type: string
+          minLength: 1
+          maxLength: 10
+        patent_type:
+          $ref: "#/components/schemas/PatentType"
+    IpObject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        jurisdiction:
+          type: string
+        patent_type:
+          $ref: "#/components/schemas/PatentType"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Pagination:
+      type: object
+      properties:
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          type: integer

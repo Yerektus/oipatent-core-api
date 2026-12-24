@@ -32,12 +32,16 @@ func main() {
 	logrus.Debugf("config loaded: env=%s, address=%s", cfg.Env, cfg.Address)
 
 	db, err := repository.NewPostgresDB(&repository.Config{
-		Host:     cfg.Database.Host,
-		Username: cfg.Database.Username,
-		Password: cfg.Database.Password,
-		Port:     cfg.Database.Port,
-		DBName:   cfg.Database.DBName,
-		SSLMode:  cfg.Database.SSLMode,
+		Host:            cfg.Database.Host,
+		Username:        cfg.Database.Username,
+		Password:        cfg.Database.Password,
+		Port:            cfg.Database.Port,
+		DBName:          cfg.Database.DBName,
+		SSLMode:         cfg.Database.SSLMode,
+		MaxOpenConns:    cfg.Database.MaxOpenConns,
+		MaxIdleConns:    cfg.Database.MaxIdleConns,
+		ConnMaxLifetime: cfg.Database.ConnMaxLifetime,
+		ConnMaxIdleTime: cfg.Database.ConnMaxIdleTime,
 	})
 
 	if err != nil {
@@ -60,11 +64,17 @@ func main() {
 		Services:  services,
 		Validator: v,
 		Cfg:       cfg,
+		DB:        db,
 	})
+
+	router, err := handlers.InitRoutes()
+	if err != nil {
+		logrus.Fatalf("failed to initialize routes: %s", err.Error())
+	}
 
 	srv := &http.Server{
 		Addr:         cfg.Address,
-		Handler:      handlers.InitRoutes(),
+		Handler:      router,
 		ReadTimeout:  cfg.HTTPServer.Timeout,
 		WriteTimeout: cfg.HTTPServer.Timeout,
 		IdleTimeout:  cfg.HTTPServer.IdleTimeout,
@@ -92,11 +102,11 @@ func main() {
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {
-		logrus.Errorf("error occured on server shutting down: %s", err.Error())
+		logrus.Errorf("error occurred on server shutting down: %s", err.Error())
 	}
 
 	if err := db.Close(); err != nil {
-		logrus.Errorf("error occured on db connection close: %s", err.Error())
+		logrus.Errorf("error occurred on db connection close: %s", err.Error())
 	}
 
 	logrus.Info("server stopped")

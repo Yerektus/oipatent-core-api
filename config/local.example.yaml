@@ -3,6 +3,7 @@ http_server:
   address: "localhost:8080"
   timeout: 4s
   idle_timeout: 60s
+  trusted_proxies: []
 database:
   host: ""
   username: ""
@@ -10,6 +11,10 @@ database:
   dbname: ""
   port: 5432
   sslmode: ""
+  max_open_conns: 25
+  max_idle_conns: 25
+  conn_max_lifetime: 30m
+  conn_max_idle_time: 5m
 token:
   access_secret: ""
   refresh_secret: ""
@@ -24,3 +29,6 @@ cookie:
 cors:
   allowed_origins:
     - "http://localhost:3000"
+rate_limit:
+  auth_requests_per_minute: 10
+  auth_burst: 5
