@@ -82,10 +82,13 @@ func (h *Handler) InitRoutes() (*gin.Engine, error) {
 	{
 		ipObject.Use(h.UserIdentity)
 		ipObject.POST("", h.createIpObject)
+		ipObject.GET("", h.listIpObjects)
 		ipObject.GET("/user/:id", h.getIpObjectByUserId)
 		ipObject.GET("/:id", h.getIpObjectById)
 		ipObject.PATCH("/:id", h.updateIpObject)
 		ipObject.DELETE("/:id", h.deleteIpObject)
+		ipObject.POST("/:id/status", h.changeIpObjectStatus)
+		ipObject.GET("/:id/history", h.getIpObjectStatusHistory)
 	}
 
 	return router, nil

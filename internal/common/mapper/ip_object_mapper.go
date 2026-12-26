@@ -23,7 +23,31 @@ func MapIpObjectEntityToIpObjectDto(entity *entity.IpObject) *dto.IpObjectDto {
 		Description:  entity.Description,
 		Jurisdiction: entity.Jurisdiction,
 		PatentType:   entity.PatentType,
+		Status:       entity.Status,
 		CreatedAt:    entity.CreatedAt,
 		UpdatedAt:    entity.UpdatedAt,
 	}
+}
+
+func MapIpObjectStatusChangesToDtos(entities []*entity.IpObjectStatusChange) []*dto.IpObjectStatusChangeDto {
+	dtos := make([]*dto.IpObjectStatusChangeDto, 0, len(entities))
+
+	for _, e := range entities {
+		change := &dto.IpObjectStatusChangeDto{
+			Id:         e.Id,
+			FromStatus: e.FromStatus,
+			ToStatus:   e.ToStatus,
+			Comment:    e.Comment,
+			CreatedAt:  e.CreatedAt,
+		}
+		if e.ChangedBy != nil {
+			change.ChangedBy = &dto.UserRefDto{Id: *e.ChangedBy}
+			if e.ChangedByUsername != nil {
+				change.ChangedBy.Username = *e.ChangedByUsername
+			}
+		}
+		dtos = append(dtos, change)
+	}
+
+	return dtos
 }

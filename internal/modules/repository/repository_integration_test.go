@@ -186,25 +186,25 @@ func TestIpObjectCRUDAndPagination(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	page, err := objects.GetIpObjectsByUserId(ctx, owner.Id, 2, 0)
+	page, err := objects.ListIpObjects(ctx, entity.IpObjectFilter{UserId: owner.Id}, 2, 0)
 	if err != nil {
-		t.Fatalf("GetIpObjectsByUserId: %v", err)
+		t.Fatalf("ListIpObjects: %v", err)
 	}
 	if len(page) != 2 || page[0].Id != ids[2] || page[1].Id != ids[1] {
 		t.Fatalf("unexpected first page order: %v", page)
 	}
 
-	rest, err := objects.GetIpObjectsByUserId(ctx, owner.Id, 2, 2)
+	rest, err := objects.ListIpObjects(ctx, entity.IpObjectFilter{UserId: owner.Id}, 2, 2)
 	if err != nil {
-		t.Fatalf("GetIpObjectsByUserId offset: %v", err)
+		t.Fatalf("ListIpObjects offset: %v", err)
 	}
 	if len(rest) != 1 || rest[0].Id != ids[0] {
 		t.Fatalf("unexpected second page: %v", rest)
 	}
 
-	total, err := objects.CountIpObjectsByUserId(ctx, owner.Id)
+	total, err := objects.CountIpObjects(ctx, entity.IpObjectFilter{UserId: owner.Id})
 	if err != nil || total != 3 {
-		t.Fatalf("CountIpObjectsByUserId = %d, %v; want 3", total, err)
+		t.Fatalf("CountIpObjects = %d, %v; want 3", total, err)
 	}
 
 	before, err := objects.GetIpObjectsById(ctx, ids[0])
@@ -215,7 +215,7 @@ func TestIpObjectCRUDAndPagination(t *testing.T) {
 	time.Sleep(10 * time.Millisecond)
 	newTitle := "Renamed"
 	newType := "industrial_design"
-	updated, err := objects.UpdateIpObject(ctx, ids[0], entity.IpObjectUpdate{Title: &newTitle, PatentType: &newType})
+	updated, err := objects.UpdateIpObject(ctx, ids[0], "draft", entity.IpObjectUpdate{Title: &newTitle, PatentType: &newType})
 	if err != nil {
 		t.Fatalf("UpdateIpObject: %v", err)
 	}
@@ -227,11 +227,11 @@ func TestIpObjectCRUDAndPagination(t *testing.T) {
 	}
 
 	badType := "trademark"
-	if _, err := objects.UpdateIpObject(ctx, ids[0], entity.IpObjectUpdate{PatentType: &badType}); !errors.Is(err, errs.ErrInvalidInput) {
+	if _, err := objects.UpdateIpObject(ctx, ids[0], "draft", entity.IpObjectUpdate{PatentType: &badType}); !errors.Is(err, errs.ErrInvalidInput) {
 		t.Fatalf("invalid patent type: expected ErrInvalidInput, got %v", err)
 	}
 
-	if _, err := objects.UpdateIpObject(ctx, uuid.NewString(), entity.IpObjectUpdate{Title: &newTitle}); !errors.Is(err, errs.ErrNotFound) {
+	if _, err := objects.UpdateIpObject(ctx, uuid.NewString(), "draft", entity.IpObjectUpdate{Title: &newTitle}); !errors.Is(err, errs.ErrNotFound) {
 		t.Fatalf("update unknown: expected ErrNotFound, got %v", err)
 	}
 
@@ -282,5 +282,149 @@ func TestRefreshTokenRevocation(t *testing.T) {
 	}
 	if ok, err := tokens.RevokeRefreshToken(ctx, second.Id, user.Id); err != nil || ok {
 		t.Fatalf("revoke after revoke-all = %v, %v; want false", ok, err)
+	}
+}
+
+func createObject(t *testing.T, objects *repository.IpObjectPostgres, userId string, title string) *entity.IpObject {
+	t.Helper()
+	obj := &entity.IpObject{
+		UserId:       userId,
+		Title:        title,
+		Description:  "Long enough description",
+		Jurisdiction: "KZ",
+		PatentType:   "invention",
+	}
+	if err := objects.CreateIpObject(context.Background(), obj); err != nil {
+		t.Fatalf("CreateIpObject: %v", err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	return obj
+}
+
+func TestIpObjectStatusWorkflow(t *testing.T) {
+	resetDB(t)
+	ctx := context.Background()
+	users := repository.NewUserPostgres(testDB)
+	objects := repository.NewIpObjectPostgres(testDB)
+
+	owner := createUser(t, users, "applicant")
+	reviewer := createUser(t, users, "reviewer")
+
+	obj := createObject(t, objects, owner.Id, "Status test")
+	if obj.Status != "draft" {
+		t.Fatalf("new object status = %q, want draft", obj.Status)
+	}
+
+	filed, err := objects.ChangeIpObjectStatus(ctx, obj.Id, "draft", "filed", owner.Id, nil)
+	if err != nil {
+		t.Fatalf("draft -> filed: %v", err)
+	}
+	if filed.Status != "filed" {
+		t.Fatalf("status = %q, want filed", filed.Status)
+	}
+
+	if _, err := objects.ChangeIpObjectStatus(ctx, obj.Id, "draft", "withdrawn", owner.Id, nil); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("stale from status: expected ErrNotFound, got %v", err)
+	}
+
+	title := "Changed after filing"
+	if _, err := objects.UpdateIpObject(ctx, obj.Id, "draft", entity.IpObjectUpdate{Title: &title}); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("update of filed object with draft guard: expected ErrNotFound, got %v", err)
+	}
+
+	comment := "Taken for review"
+	if _, err := objects.ChangeIpObjectStatus(ctx, obj.Id, "filed", "examination", reviewer.Id, &comment); err != nil {
+		t.Fatalf("filed -> examination: %v", err)
+	}
+
+	history, err := objects.GetIpObjectStatusHistory(ctx, obj.Id)
+	if err != nil {
+		t.Fatalf("GetIpObjectStatusHistory: %v", err)
+	}
+	if len(history) != 3 {
+		t.Fatalf("history length = %d, want 3", len(history))
+	}
+
+	first, second, third := history[0], history[1], history[2]
+	if first.FromStatus != nil || first.ToStatus != "draft" || first.ChangedByUsername == nil || *first.ChangedByUsername != "applicant" {
+		t.Fatalf("unexpected creation entry: %+v", first)
+	}
+	if second.FromStatus == nil || *second.FromStatus != "draft" || second.ToStatus != "filed" || second.Comment != nil {
+		t.Fatalf("unexpected filing entry: %+v", second)
+	}
+	if third.ToStatus != "examination" || third.Comment == nil || *third.Comment != comment || third.ChangedBy == nil || *third.ChangedBy != reviewer.Id {
+		t.Fatalf("unexpected examination entry: %+v", third)
+	}
+
+	if _, err := testDB.Exec("DELETE FROM users WHERE id = $1", reviewer.Id); err != nil {
+		t.Fatalf("delete reviewer: %v", err)
+	}
+	history, err = objects.GetIpObjectStatusHistory(ctx, obj.Id)
+	if err != nil {
+		t.Fatalf("GetIpObjectStatusHistory after user delete: %v", err)
+	}
+	if len(history) != 3 || history[2].ChangedBy != nil || history[2].ChangedByUsername != nil {
+		t.Fatalf("history entry of deleted user should keep the change without the user: %+v", history[2])
+	}
+
+	if err := objects.DeleteIpObject(ctx, obj.Id); err != nil {
+		t.Fatalf("DeleteIpObject: %v", err)
+	}
+	var left int
+	if err := testDB.Get(&left, "SELECT COUNT(*) FROM ip_object_status_history WHERE ip_object_id = $1", obj.Id); err != nil || left != 0 {
+		t.Fatalf("history rows after delete = %d, %v; want 0", left, err)
+	}
+}
+
+func TestListIpObjectsFilters(t *testing.T) {
+	resetDB(t)
+	ctx := context.Background()
+	users := repository.NewUserPostgres(testDB)
+	objects := repository.NewIpObjectPostgres(testDB)
+
+	alice := createUser(t, users, "alice")
+	bob := createUser(t, users, "bob")
+
+	aliceDraft := createObject(t, objects, alice.Id, "Alice draft")
+	aliceFiled := createObject(t, objects, alice.Id, "Alice filed")
+	bobFiled := createObject(t, objects, bob.Id, "Bob filed")
+
+	for _, obj := range []*entity.IpObject{aliceFiled, bobFiled} {
+		if _, err := objects.ChangeIpObjectStatus(ctx, obj.Id, "draft", "filed", obj.UserId, nil); err != nil {
+			t.Fatalf("file %s: %v", obj.Title, err)
+		}
+	}
+
+	tests := []struct {
+		name   string
+		filter entity.IpObjectFilter
+		want   []string
+	}{
+		{name: "all", filter: entity.IpObjectFilter{}, want: []string{bobFiled.Id, aliceFiled.Id, aliceDraft.Id}},
+		{name: "filed", filter: entity.IpObjectFilter{Status: "filed"}, want: []string{bobFiled.Id, aliceFiled.Id}},
+		{name: "alice", filter: entity.IpObjectFilter{UserId: alice.Id}, want: []string{aliceFiled.Id, aliceDraft.Id}},
+		{name: "alice draft", filter: entity.IpObjectFilter{UserId: alice.Id, Status: "draft"}, want: []string{aliceDraft.Id}},
+		{name: "nothing granted", filter: entity.IpObjectFilter{Status: "granted"}, want: []string{}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			list, err := objects.ListIpObjects(ctx, tt.filter, 10, 0)
+			if err != nil {
+				t.Fatalf("ListIpObjects: %v", err)
+			}
+			got := make([]string, 0, len(list))
+			for _, obj := range list {
+				got = append(got, obj.Id)
+			}
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Fatalf("ids = %v, want %v", got, tt.want)
+			}
+
+			total, err := objects.CountIpObjects(ctx, tt.filter)
+			if err != nil || total != len(tt.want) {
+				t.Fatalf("CountIpObjects = %d, %v; want %d", total, err, len(tt.want))
+			}
+		})
 	}
 }

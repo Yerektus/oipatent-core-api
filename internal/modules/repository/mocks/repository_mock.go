@@ -109,19 +109,34 @@ func (m *MockIpObject) EXPECT() *MockIpObjectMockRecorder {
 	return m.recorder
 }
 
-// CountIpObjectsByUserId mocks base method.
-func (m *MockIpObject) CountIpObjectsByUserId(ctx context.Context, userId string) (int, error) {
+// ChangeIpObjectStatus mocks base method.
+func (m *MockIpObject) ChangeIpObjectStatus(ctx context.Context, id, from, to, changedBy string, comment *string) (*entity.IpObject, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CountIpObjectsByUserId", ctx, userId)
+	ret := m.ctrl.Call(m, "ChangeIpObjectStatus", ctx, id, from, to, changedBy, comment)
+	ret0, _ := ret[0].(*entity.IpObject)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ChangeIpObjectStatus indicates an expected call of ChangeIpObjectStatus.
+func (mr *MockIpObjectMockRecorder) ChangeIpObjectStatus(ctx, id, from, to, changedBy, comment any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangeIpObjectStatus", reflect.TypeOf((*MockIpObject)(nil).ChangeIpObjectStatus), ctx, id, from, to, changedBy, comment)
+}
+
+// CountIpObjects mocks base method.
+func (m *MockIpObject) CountIpObjects(ctx context.Context, filter entity.IpObjectFilter) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountIpObjects", ctx, filter)
 	ret0, _ := ret[0].(int)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// CountIpObjectsByUserId indicates an expected call of CountIpObjectsByUserId.
-func (mr *MockIpObjectMockRecorder) CountIpObjectsByUserId(ctx, userId any) *gomock.Call {
+// CountIpObjects indicates an expected call of CountIpObjects.
+func (mr *MockIpObjectMockRecorder) CountIpObjects(ctx, filter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountIpObjectsByUserId", reflect.TypeOf((*MockIpObject)(nil).CountIpObjectsByUserId), ctx, userId)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountIpObjects", reflect.TypeOf((*MockIpObject)(nil).CountIpObjects), ctx, filter)
 }
 
 // CreateIpObject mocks base method.
@@ -152,6 +167,21 @@ func (mr *MockIpObjectMockRecorder) DeleteIpObject(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteIpObject", reflect.TypeOf((*MockIpObject)(nil).DeleteIpObject), ctx, id)
 }
 
+// GetIpObjectStatusHistory mocks base method.
+func (m *MockIpObject) GetIpObjectStatusHistory(ctx context.Context, id string) ([]*entity.IpObjectStatusChange, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetIpObjectStatusHistory", ctx, id)
+	ret0, _ := ret[0].([]*entity.IpObjectStatusChange)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetIpObjectStatusHistory indicates an expected call of GetIpObjectStatusHistory.
+func (mr *MockIpObjectMockRecorder) GetIpObjectStatusHistory(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIpObjectStatusHistory", reflect.TypeOf((*MockIpObject)(nil).GetIpObjectStatusHistory), ctx, id)
+}
+
 // GetIpObjectsById mocks base method.
 func (m *MockIpObject) GetIpObjectsById(ctx context.Context, id string) (*entity.IpObject, error) {
 	m.ctrl.T.Helper()
@@ -167,34 +197,34 @@ func (mr *MockIpObjectMockRecorder) GetIpObjectsById(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIpObjectsById", reflect.TypeOf((*MockIpObject)(nil).GetIpObjectsById), ctx, id)
 }
 
-// GetIpObjectsByUserId mocks base method.
-func (m *MockIpObject) GetIpObjectsByUserId(ctx context.Context, userId string, limit, offset int) ([]*entity.IpObject, error) {
+// ListIpObjects mocks base method.
+func (m *MockIpObject) ListIpObjects(ctx context.Context, filter entity.IpObjectFilter, limit, offset int) ([]*entity.IpObject, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetIpObjectsByUserId", ctx, userId, limit, offset)
+	ret := m.ctrl.Call(m, "ListIpObjects", ctx, filter, limit, offset)
 	ret0, _ := ret[0].([]*entity.IpObject)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetIpObjectsByUserId indicates an expected call of GetIpObjectsByUserId.
-func (mr *MockIpObjectMockRecorder) GetIpObjectsByUserId(ctx, userId, limit, offset any) *gomock.Call {
+// ListIpObjects indicates an expected call of ListIpObjects.
+func (mr *MockIpObjectMockRecorder) ListIpObjects(ctx, filter, limit, offset any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetIpObjectsByUserId", reflect.TypeOf((*MockIpObject)(nil).GetIpObjectsByUserId), ctx, userId, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListIpObjects", reflect.TypeOf((*MockIpObject)(nil).ListIpObjects), ctx, filter, limit, offset)
 }
 
 // UpdateIpObject mocks base method.
-func (m *MockIpObject) UpdateIpObject(ctx context.Context, id string, update entity.IpObjectUpdate) (*entity.IpObject, error) {
+func (m *MockIpObject) UpdateIpObject(ctx context.Context, id, expectedStatus string, update entity.IpObjectUpdate) (*entity.IpObject, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateIpObject", ctx, id, update)
+	ret := m.ctrl.Call(m, "UpdateIpObject", ctx, id, expectedStatus, update)
 	ret0, _ := ret[0].(*entity.IpObject)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // UpdateIpObject indicates an expected call of UpdateIpObject.
-func (mr *MockIpObjectMockRecorder) UpdateIpObject(ctx, id, update any) *gomock.Call {
+func (mr *MockIpObjectMockRecorder) UpdateIpObject(ctx, id, expectedStatus, update any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateIpObject", reflect.TypeOf((*MockIpObject)(nil).UpdateIpObject), ctx, id, update)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateIpObject", reflect.TypeOf((*MockIpObject)(nil).UpdateIpObject), ctx, id, expectedStatus, update)
 }
 
 // MockRefreshToken is a mock of RefreshToken interface.

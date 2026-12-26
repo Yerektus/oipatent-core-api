@@ -34,3 +34,19 @@ func (h *Handler) requireRequester(c *gin.Context, log *logrus.Entry) (service.R
 
 	return requester, true
 }
+
+func (h *Handler) bindQuery(c *gin.Context, log *logrus.Entry, query any) bool {
+	if err := c.ShouldBindQuery(query); err != nil {
+		log.Infof("query error: %s", err.Error())
+		NewErrorResponse(c, http.StatusBadRequest, "invalid query parameters")
+		return false
+	}
+
+	if err := h.Validator.Struct(query); err != nil {
+		log.Infof("validate error: %s", err.Error())
+		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+		return false
+	}
+
+	return true
+}

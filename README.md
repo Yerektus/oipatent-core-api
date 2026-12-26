@@ -49,11 +49,33 @@ make run
 | POST | `/auth/refresh` | Ротация refresh-токена из cookie и выдача нового access-токена |
 | POST | `/auth/logout` | Отзыв refresh-токена |
 | GET | `/me` | Текущий пользователь |
-| POST | `/ip-objects` | Создание объекта |
-| GET | `/ip-objects/user/:id?limit=20&offset=0` | Список объектов пользователя |
+| POST | `/ip-objects` | Создание объекта (статус `draft`) |
+| GET | `/ip-objects?status=filed&limit=20&offset=0` | Все объекты, очередь на рассмотрение (moderator, admin) |
+| GET | `/ip-objects/user/:id?status=&limit=20&offset=0` | Список объектов пользователя |
 | GET | `/ip-objects/:id` | Объект по ID |
-| PATCH | `/ip-objects/:id` | Изменение объекта (владелец или admin) |
-| DELETE | `/ip-objects/:id` | Удаление объекта (владелец или admin) |
+| PATCH | `/ip-objects/:id` | Изменение объекта, только в `draft` (владелец или admin) |
+| DELETE | `/ip-objects/:id` | Удаление объекта: владелец только в `draft`, admin в любом статусе |
+| POST | `/ip-objects/:id/status` | Смена статуса заявки |
+| GET | `/ip-objects/:id/history` | История смены статусов |
+
+### Жизненный цикл заявки
+
+| Переход | Кто может | Комментарий |
+|---|---|---|
+| draft → filed | владелец | — |
+| filed → examination | модератор | — |
+| examination → granted | модератор | — |
+| examination → rejected | модератор | обязателен |
+| examination → draft (на доработку) | модератор | обязателен |
+| draft, filed, examination → withdrawn | владелец | — |
+
+Admin может выполнять любой разрешённый переход. Модератор не может рассматривать собственную заявку. Каждая смена статуса записывается в историю: кто, когда и с каким комментарием.
+
+Роль модератора или админа через API не выдаётся. Для локальной проверки назначьте её в базе:
+```
+docker compose exec postgres psql -U oipatent -c "UPDATE users SET role = 'moderator' WHERE username = 'aigerim'"
+```
+После смены роли войдите заново: роль хранится в access-токене.
 
 ## Разработка
 

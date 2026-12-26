@@ -34,6 +34,12 @@ func handleError(c *gin.Context, log *logrus.Entry, err error) {
 	case errors.Is(err, errs.ErrInvalidToken):
 		log.Info(err.Error())
 		NewErrorResponse(c, http.StatusUnauthorized, "invalid token")
+	case errors.Is(err, errs.ErrInvalidStatusTransition), errors.Is(err, errs.ErrNotEditable):
+		log.Info(err.Error())
+		NewErrorResponse(c, http.StatusConflict, err.Error())
+	case errors.Is(err, errs.ErrCommentRequired):
+		log.Info(err.Error())
+		NewErrorResponse(c, http.StatusBadRequest, err.Error())
 	case errors.Is(err, errs.ErrForbidden):
 		log.Info(err.Error())
 		NewErrorResponse(c, http.StatusForbidden, "forbidden")

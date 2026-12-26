@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: OiPatent Core API
-  version: 1.0.0
+  version: 1.1.0
   description: REST API for user authentication and intellectual property objects.
 servers:
   - url: http://localhost:8080
@@ -27,6 +27,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+              example:
+                status: unavailable
+                database: down
   /auth/sign-up:
     post:
       tags: [auth]
@@ -37,6 +40,23 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SignUpRequest"
+            examples:
+              applicant:
+                summary: Applicant
+                value:
+                  firstname: Ivan
+                  lastname: Ivanov
+                  username: ivan
+                  email: ivan@example.com
+                  password: Secret123
+              reviewer:
+                summary: Second user (promote to moderator in the database to review)
+                value:
+                  firstname: Aigerim
+                  lastname: Sadykova
+                  username: aigerim
+                  email: aigerim@example.com
+                  password: Secret123
       responses:
         "200":
           $ref: "#/components/responses/AuthResponse"
@@ -56,6 +76,17 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SignInRequest"
+            examples:
+              applicant:
+                summary: Applicant
+                value:
+                  username: ivan
+                  password: Secret123
+              reviewer:
+                summary: Second user
+                value:
+                  username: aigerim
+                  password: Secret123
       responses:
         "200":
           $ref: "#/components/responses/AuthResponse"
@@ -115,6 +146,7 @@ paths:
     post:
       tags: [ip-objects]
       summary: Create an IP object owned by the current user
+      description: New objects start in the `draft` status.
       security:
         - bearerAuth: []
       requestBody:
@@ -123,6 +155,28 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/CreateIpObjectRequest"
+            examples:
+              invention:
+                summary: Invention
+                value:
+                  title: Rotary engine
+                  description: Rotary internal combustion engine with improved apex seals.
+                  jurisdiction: KZ
+                  patent_type: invention
+              utilityModel:
+                summary: Utility model
+                value:
+                  title: Folding bicycle frame
+                  description: Bicycle frame that folds in half with a single quick-release latch.
+                  jurisdiction: KZ
+                  patent_type: utility_model
+              industrialDesign:
+                summary: Industrial design
+                value:
+                  title: Yurt-shaped lamp
+                  description: Table lamp whose shade follows the shape of a traditional yurt.
+                  jurisdiction: KZ
+                  patent_type: industrial_design
       responses:
         "201":
           $ref: "#/components/responses/IpObjectResponse"
@@ -130,45 +184,46 @@ paths:
           $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Error"
+    get:
+      tags: [ip-objects]
+      summary: List all IP objects (moderators and admins)
+      description: Review queue. Use `status=filed` to see applications waiting for examination.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          $ref: "#/components/responses/IpObjectsPageResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
   /ip-objects/user/{id}:
     get:
       tags: [ip-objects]
       summary: List IP objects of a user
-      description: Owners see their own objects; admins and moderators see any user's objects.
+      description: Owners see their own objects; admins and moderators see any user's objects. Take the user id from `GET /me`.
       security:
         - bearerAuth: []
       parameters:
-        - $ref: "#/components/parameters/Id"
-        - name: limit
-          in: query
+        - name: id
+          in: path
+          required: true
+          description: User id from `GET /me` or the sign-in response.
           schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 20
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            minimum: 0
-            default: 0
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Status"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
       responses:
         "200":
-          description: Page of IP objects
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: object
-                    properties:
-                      ip_objects:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/IpObject"
-                      pagination:
-                        $ref: "#/components/schemas/Pagination"
+          $ref: "#/components/responses/IpObjectsPageResponse"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -195,7 +250,7 @@ paths:
     patch:
       tags: [ip-objects]
       summary: Update an IP object
-      description: Only the owner or an admin can update. Omitted fields are left unchanged.
+      description: Only the owner or an admin can update, and only in `draft`. Omitted fields are left unchanged.
       security:
         - bearerAuth: []
       parameters:
@@ -206,6 +261,15 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/UpdateIpObjectRequest"
+            examples:
+              rename:
+                summary: Change the title only
+                value:
+                  title: Rotary engine with ceramic seals
+              changeType:
+                summary: Change the patent type
+                value:
+                  patent_type: utility_model
       responses:
         "200":
           $ref: "#/components/responses/IpObjectResponse"
@@ -217,10 +281,12 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
     delete:
       tags: [ip-objects]
       summary: Delete an IP object
-      description: Only the owner or an admin can delete.
+      description: The owner can delete only in `draft`; an admin can delete in any status.
       security:
         - bearerAuth: []
       parameters:
@@ -228,6 +294,94 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /ip-objects/{id}/status:
+    post:
+      tags: [ip-objects]
+      summary: Change the status of an IP object
+      description: Allowed transitions depend on the current status and the role; a comment is required for `rejected` and for returning to `draft`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeStatusRequest"
+            examples:
+              file:
+                summary: Owner files the application
+                value:
+                  status: filed
+              startExamination:
+                summary: Moderator takes it for examination
+                value:
+                  status: examination
+                  comment: Assigned for formal examination
+              grant:
+                summary: Moderator grants the patent
+                value:
+                  status: granted
+              reject:
+                summary: Moderator rejects (comment required)
+                value:
+                  status: rejected
+                  comment: No novelty over prior art KZ 12345
+              returnToDraft:
+                summary: Moderator returns for revision (comment required)
+                value:
+                  status: draft
+                  comment: Claim 2 is not supported by the description
+              withdraw:
+                summary: Owner withdraws the application
+                value:
+                  status: withdrawn
+      responses:
+        "200":
+          $ref: "#/components/responses/IpObjectResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /ip-objects/{id}/history:
+    get:
+      tags: [ip-objects]
+      summary: Status history of an IP object
+      description: Oldest first. The first entry records the creation of the object.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Status history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      history:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/StatusChange"
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -249,9 +403,30 @@ components:
       name: id
       in: path
       required: true
+      description: IP object id from the `POST /ip-objects` response or from a list.
       schema:
         type: string
         format: uuid
+    Status:
+      name: status
+      in: query
+      schema:
+        $ref: "#/components/schemas/Status"
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
   responses:
     Error:
       description: Error
@@ -289,12 +464,29 @@ components:
                 properties:
                   ip_object:
                     $ref: "#/components/schemas/IpObject"
+    IpObjectsPageResponse:
+      description: Page of IP objects
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  ip_objects:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/IpObject"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
   schemas:
     Error:
       type: object
       properties:
         Message:
           type: string
+          example: status change is not allowed from the current status
     Health:
       type: object
       properties:
@@ -311,21 +503,26 @@ components:
         firstname:
           type: string
           maxLength: 50
+          example: Ivan
         lastname:
           type: string
           maxLength: 50
+          example: Ivanov
         username:
           type: string
           minLength: 3
           maxLength: 32
+          example: ivan
         email:
           type: string
           format: email
+          example: ivan@example.com
         password:
           type: string
           minLength: 8
           maxLength: 72
           description: At least 8 characters with an uppercase letter and a digit
+          example: Secret123
     SignInRequest:
       type: object
       required: [username, password]
@@ -334,17 +531,21 @@ components:
           type: string
           minLength: 3
           maxLength: 32
+          example: ivan
         password:
           type: string
           maxLength: 72
+          example: Secret123
     Token:
       type: object
       properties:
         access_token:
           type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJVc2VySWQiOiIuLi4ifQ.signature
         access_expires:
           type: string
           format: date-time
+          example: "2026-12-24T12:15:00Z"
         token_type:
           type: string
           example: Bearer
@@ -354,20 +555,43 @@ components:
         id:
           type: string
           format: uuid
+          example: 5b1f0c2e-8a4d-4f6b-9c1e-2d3a4b5c6d7e
         firstname:
           type: string
+          example: Ivan
         lastname:
           type: string
+          example: Ivanov
         username:
           type: string
+          example: ivan
         email:
           type: string
+          example: ivan@example.com
         role:
           type: string
           enum: [admin, moderator, user]
+          example: user
+    UserRef:
+      type: object
+      nullable: true
+      description: Null when the user was deleted.
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 5b1f0c2e-8a4d-4f6b-9c1e-2d3a4b5c6d7e
+        username:
+          type: string
+          example: ivan
     PatentType:
       type: string
       enum: [invention, utility_model, industrial_design]
+      example: invention
+    Status:
+      type: string
+      enum: [draft, filed, examination, granted, rejected, withdrawn]
+      example: filed
     CreateIpObjectRequest:
       type: object
       required: [title, description, jurisdiction, patent_type]
@@ -376,14 +600,17 @@ components:
           type: string
           minLength: 3
           maxLength: 50
+          example: Rotary engine
         description:
           type: string
           minLength: 10
           maxLength: 1024
+          example: Rotary internal combustion engine with improved apex seals.
         jurisdiction:
           type: string
           minLength: 1
           maxLength: 10
+          example: KZ
         patent_type:
           $ref: "#/components/schemas/PatentType"
     UpdateIpObjectRequest:
@@ -394,45 +621,98 @@ components:
           type: string
           minLength: 3
           maxLength: 50
+          example: Rotary engine with ceramic seals
         description:
           type: string
           minLength: 10
           maxLength: 1024
+          example: Rotary engine with ceramic apex seals and an improved cooling channel.
         jurisdiction:
           type: string
           minLength: 1
           maxLength: 10
+          example: KZ
         patent_type:
           $ref: "#/components/schemas/PatentType"
+    ChangeStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/Status"
+        comment:
+          type: string
+          maxLength: 1000
+          description: Required for `rejected` and for returning to `draft`.
+          example: No novelty over prior art KZ 12345
     IpObject:
       type: object
       properties:
         id:
           type: string
           format: uuid
+          example: 9e2d7c1a-4b3f-4e8a-a1d2-6f5e4c3b2a10
         user_id:
           type: string
           format: uuid
+          example: 5b1f0c2e-8a4d-4f6b-9c1e-2d3a4b5c6d7e
         title:
           type: string
+          example: Rotary engine
         description:
           type: string
+          example: Rotary internal combustion engine with improved apex seals.
         jurisdiction:
           type: string
+          example: KZ
         patent_type:
           $ref: "#/components/schemas/PatentType"
+        status:
+          $ref: "#/components/schemas/Status"
         created_at:
           type: string
           format: date-time
+          example: "2026-12-24T10:00:00Z"
         updated_at:
           type: string
           format: date-time
+          example: "2026-12-24T10:05:00Z"
+    StatusChange:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0c7a9f3e-1d2b-4c5a-8e9f-7a6b5c4d3e2f
+        from_status:
+          allOf:
+            - $ref: "#/components/schemas/Status"
+          nullable: true
+          description: Null for the entry that records creation.
+          example: examination
+        to_status:
+          allOf:
+            - $ref: "#/components/schemas/Status"
+          example: rejected
+        changed_by:
+          $ref: "#/components/schemas/UserRef"
+        comment:
+          type: string
+          nullable: true
+          example: No novelty over prior art KZ 12345
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-12-24T11:30:00Z"
     Pagination:
       type: object
       properties:
         limit:
           type: integer
+          example: 20
         offset:
           type: integer
+          example: 0
         total:
           type: integer
+          example: 1

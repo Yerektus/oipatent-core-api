@@ -27,13 +27,15 @@ type IpObjectDto struct {
 	PatentType   string    `json:"patent_type"`
 	Description  string    `json:"description"`
 	Jurisdiction string    `json:"jurisdiction"`
+	Status       string    `json:"status"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-type PaginationQuery struct {
-	Limit  int `form:"limit" validate:"omitempty,min=1,max=100"`
-	Offset int `form:"offset" validate:"omitempty,min=0"`
+type IpObjectListQuery struct {
+	Limit  int    `form:"limit" validate:"omitempty,min=1,max=100"`
+	Offset int    `form:"offset" validate:"omitempty,min=0"`
+	Status string `form:"status" validate:"omitempty,oneof=draft filed examination granted rejected withdrawn"`
 }
 
 type PaginationDto struct {
@@ -45,4 +47,23 @@ type PaginationDto struct {
 type IpObjectsPageDto struct {
 	IpObjects  []*IpObjectDto `json:"ip_objects"`
 	Pagination PaginationDto  `json:"pagination"`
+}
+
+type ChangeIpObjectStatusDto struct {
+	Status  string `json:"status" validate:"required,oneof=draft filed examination granted rejected withdrawn"`
+	Comment string `json:"comment" validate:"max=1000"`
+}
+
+type UserRefDto struct {
+	Id       string `json:"id"`
+	Username string `json:"username"`
+}
+
+type IpObjectStatusChangeDto struct {
+	Id         string      `json:"id"`
+	FromStatus *string     `json:"from_status"`
+	ToStatus   string      `json:"to_status"`
+	ChangedBy  *UserRefDto `json:"changed_by"`
+	Comment    *string     `json:"comment"`
+	CreatedAt  time.Time   `json:"created_at"`
 }

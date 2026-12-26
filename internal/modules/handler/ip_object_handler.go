@@ -34,6 +34,28 @@ func (h *Handler) createIpObject(c *gin.Context) {
 	})
 }
 
+func (h *Handler) listIpObjects(c *gin.Context) {
+	log := logrus.WithField("op", "handler.ip_object_handler.listIpObjects")
+
+	requester, ok := h.requireRequester(c, log)
+	if !ok {
+		return
+	}
+
+	var query dto.IpObjectListQuery
+	if !h.bindQuery(c, log, &query) {
+		return
+	}
+
+	result, err := h.Services.ListIpObjects(c.Request.Context(), requester, query)
+	if err != nil {
+		handleError(c, log, err)
+		return
+	}
+
+	respondWithPage(c, result)
+}
+
 func (h *Handler) getIpObjectByUserId(c *gin.Context) {
 	log := logrus.WithField("op", "handler.ip_object_handler.getIpObjectByUserId")
 
@@ -42,27 +64,69 @@ func (h *Handler) getIpObjectByUserId(c *gin.Context) {
 		return
 	}
 
-	var page dto.PaginationQuery
-	if err := c.ShouldBindQuery(&page); err != nil {
-		log.Infof("query error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, "invalid pagination parameters")
-		return
-	}
-	if err := h.Validator.Struct(page); err != nil {
-		log.Infof("validate error: %s", err.Error())
-		NewErrorResponse(c, http.StatusBadRequest, err.Error())
+	var query dto.IpObjectListQuery
+	if !h.bindQuery(c, log, &query) {
 		return
 	}
 
-	result, err := h.Services.GetIpObjectsByUserId(c.Request.Context(), requester, c.Param("id"), page)
+	result, err := h.Services.GetIpObjectsByUserId(c.Request.Context(), requester, c.Param("id"), query)
+	if err != nil {
+		handleError(c, log, err)
+		return
+	}
+
+	respondWithPage(c, result)
+}
+
+func respondWithPage(c *gin.Context, page *dto.IpObjectsPageDto) {
+	Response(c, gin.H{
+		"ip_objects": page.IpObjects,
+		"pagination": page.Pagination,
+	})
+}
+
+func (h *Handler) changeIpObjectStatus(c *gin.Context) {
+	log := logrus.WithField("op", "handler.ip_object_handler.changeIpObjectStatus")
+
+	requester, ok := h.requireRequester(c, log)
+	if !ok {
+		return
+	}
+
+	var input dto.ChangeIpObjectStatusDto
+	if !h.bindJSON(c, log, &input) {
+		return
+	}
+
+	ipObject, err := h.Services.ChangeIpObjectStatus(c.Request.Context(), requester, c.Param("id"), input)
+	if err != nil {
+		handleError(c, log, err)
+		return
+	}
+
+	log.Infof("ip object %s moved to %s by %s", ipObject.Id, ipObject.Status, requester.UserId)
+
+	Response(c, gin.H{
+		"ip_object": ipObject,
+	})
+}
+
+func (h *Handler) getIpObjectStatusHistory(c *gin.Context) {
+	log := logrus.WithField("op", "handler.ip_object_handler.getIpObjectStatusHistory")
+
+	requester, ok := h.requireRequester(c, log)
+	if !ok {
+		return
+	}
+
+	history, err := h.Services.GetIpObjectStatusHistory(c.Request.Context(), requester, c.Param("id"))
 	if err != nil {
 		handleError(c, log, err)
 		return
 	}
 
 	Response(c, gin.H{
-		"ip_objects": result.IpObjects,
-		"pagination": result.Pagination,
+		"history": history,
 	})
 }
 
